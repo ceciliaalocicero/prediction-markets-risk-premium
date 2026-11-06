@@ -1,0 +1,7 @@
+# keep downloaded data and secrets out of GitHub
+data/*
+!data/.gitkeep
+.env
+.venv/
+__pycache__/
+.ipynb_checkpoints/
