@@ -113,11 +113,11 @@ If prices are unbiased probabilities, the average premium is zero: in each price
 With a stochastic discount factor $m$ (ignoring the small interest Kalshi pays on balances), a contract paying $1 if event $A$ occurs has price
 
 $$
-p = \frac{\mathbb{E}^P[m \cdot \mathbf{1}_A]}{\mathbb{E}^P[m]} = \pi + \frac{\operatorname{Cov}^P(m, \mathbf{1}_A)}{\mathbb{E}^P[m]}, \qquad \pi \equiv \Pr^P(A)
+p = \frac{\mathbb{E}^P[m \cdot \mathbf{1}_A]}{\mathbb{E}^P[m]} = \pi + \frac{\mathrm{Cov}^P(m, \mathbf{1}_A)}{\mathbb{E}^P[m]}, \qquad \pi \equiv \Pr^P(A)
 $$
 
-- If $A$ is a **bad state** (marginal utility high, $\operatorname{Cov}(m, \mathbf{1}_A) > 0$), then $p > \pi$: the contract is **insurance**, and $\mathbb{E}[p - \mathbf{1}_A] > 0$.
-- With the market return as SDF proxy ($m \approx a - b R_m$): $p - \pi \approx -\tfrac{b}{\mathbb{E}[m]}\operatorname{Cov}(R_m, \mathbf{1}_A)$. **The premium should scale with how negatively the event correlates with stocks** (H3a).
+- If $A$ is a **bad state** (marginal utility high, $\mathrm{Cov}(m, \mathbf{1}_A) > 0$), then $p > \pi$: the contract is **insurance**, and $\mathbb{E}[p - \mathbf{1}_A] > 0$.
+- With the market return as SDF proxy ($m \approx a - b R_m$): $p - \pi \approx -\tfrac{b}{\mathbb{E}[m]}\mathrm{Cov}(R_m, \mathbf{1}_A)$. **The premium should scale with how negatively the event correlates with stocks** (H3a).
 
 ### 3.3 What counts as a "bad" outcome
 
@@ -288,17 +288,17 @@ Build the events table with every FOMC decision (14:00 ET) and CPI release (08:3
 ### Stage 5 — Bad-state labels and validation
 - Apply the definitions in Section 3.3.
 - **Validation (crucial, since it is the "insurance" premise):** regress the S&P 500 return on the announcement day on the surprise (realised minus Kalshi median). Expect negative coefficients for hawkish and hot surprises. In 2026, the S&P 500 fell on several Fed decision days. Estimate this **by regime** and on a **rolling** basis: the stock–inflation-surprise correlation is not constant, and that time variation is itself a test of H3.
-- **Contract "badness beta":** $\beta_i^{bad} = \operatorname{Cov}(R_m, \mathbf{1}_{A_i}) / \operatorname{Var}(R_m)$ on resolution days, estimated on **past events only**.
+- **Contract "badness beta":** $\beta_i^{bad} = \mathrm{Cov}(R_m, \mathbf{1}_{A_i}) / \mathrm{Var}(R_m)$ on resolution days, estimated on **past events only**.
 
 ### Stage 8 — Core test (H1–H2)
 1. **Reliability tables / diagrams:** mean price vs. realised frequency by price bin (0–5¢, 5–10¢, …, 95–100¢), split by bad, good, and placebo contracts. Add Brier score and log loss by state.
 2. **Logit calibration regression (headline):**
 
 $$
-\operatorname{logit}\Pr(y_{i,e,h}=1) = a + b\,\operatorname{logit}(p_{i,e,h}) + c\,\text{Bad}_i + d\,\text{Bad}_i \times \operatorname{logit}(p_{i,e,h})
+\mathrm{logit}\Pr(y_{i,e,h}=1) = a + b\,\mathrm{logit}(p_{i,e,h}) + c\,\text{Bad}_i + d\,\text{Bad}_i \times \mathrm{logit}(p_{i,e,h})
 $$
 
-   Perfect calibration means $a=0, b=1, c=d=0$. Overpriced bad states show up as $c<0$ (and/or $d \neq 0$). Standard errors are clustered by event, with event-block bootstrap CIs.
+   Perfect calibration means $a=0, b=1, c=d=0$. Overpriced bad states show up as $c < 0$ (and/or $d \neq 0$). Standard errors are clustered by event, with event-block bootstrap CIs.
 3. **Premium regression with longshot controls:**
 
 $$
