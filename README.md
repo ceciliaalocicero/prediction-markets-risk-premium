@@ -1,7 +1,7 @@
 # Do prediction markets price financial risk like financial markets do?
 
 Final project, *Finance with Big Data* (Bocconi, 20598).
-Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
+Group: Sara Pulidori, Alissa Sharuda, Nico Visentin, Cecilia Lo Cicero
 
 Contents of this repo:
 - `README.md`: this file (context and pipeline)
