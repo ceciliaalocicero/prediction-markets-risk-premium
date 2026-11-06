@@ -1,0 +1,29 @@
+[project]
+name = "prediction-markets-risk-premium"
+version = "0.1.0"
+description = "Do prediction markets price financial risk like financial markets do? (Finance with Big Data final project)"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "pandas",
+    "numpy",
+    "scipy",
+    "statsmodels",
+    "scikit-learn",
+    "lightgbm",
+    "shap",
+    "matplotlib",
+    "pyarrow",
+    "requests",
+    "fredapi",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "jupyterlab",
+    "ipykernel",
+]
+
+[tool.uv]
+package = false   # pipeline.py is imported directly from the project folder; no packaging needed

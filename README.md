@@ -1,9 +1,29 @@
 # Do prediction markets price financial risk like financial markets do?
 
 Final project, *Finance with Big Data* (Bocconi, 20598).
-Group: Sara Pulidori, Alissa Sharuda, Nico Visentin, Cecilia Lo Cicero
+Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
-Contents of this repo: this file (context and pipeline), `data/` (local data, not uploaded to GitHub), and `pipeline_outline.ipynb` (the skeleton we fill in).
+Contents of this repo:
+- `README.md`: this file (context and pipeline)
+- `pipeline_outline.ipynb`: the skeleton we fill in, section by section
+- `pipeline.py`: all shared code in one file (download helper, scoring and calibration functions, one function per pipeline stage); the notebook calls it
+- `data/`: local data, not uploaded to GitHub
+- `pyproject.toml`, `uv.lock`, `.python-version`: the shared Python environment (managed with `uv`)
+
+### Setup (everyone, once)
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Windows PowerShell:
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+Close and reopen the terminal, then in the project folder:
+```powershell
+uv sync                      # creates .venv with the exact versions in uv.lock
+uv run jupyter lab           # open pipeline_outline.ipynb
+uv run python pipeline.py --help
+```
+- Add a package with `uv add <package>`, then commit **both** `pyproject.toml` and `uv.lock`. Do not `pip install` by hand.
+- After pulling someone else's change, run `uv sync`.
+- In VS Code, pick the kernel from the `.venv` folder.
 
 ---
 
