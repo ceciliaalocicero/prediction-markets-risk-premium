@@ -149,19 +149,19 @@ Each stage is **one function in `pipeline.py`** and **one section in `pipeline_o
 
 | # | Stage | Output | Owner |
 |---|---|---|---|
-| 0 | Setup and config | environment, shared constants (dates, horizons, filters, seeds) | P4 |
-| 1 | Event calendar (FOMC statement 14:00 ET, CPI 08:30 ET; flag irregular events such as CPI disrupted by the Oct–Nov 2025 shutdown; regime labels) | events table | P3 |
+| 0 | Setup and config | environment, shared constants (dates, horizons, filters, seeds) | P1 |
+| 1 | Event calendar (FOMC statement 14:00 ET, CPI 08:30 ET; flag irregular events such as CPI disrupted by the Oct–Nov 2025 shutdown; regime labels) | events table | P2 |
 | 2 | Kalshi ingestion: series (incl. legacy tickers), events, markets, candles, trades; live + historical endpoints | raw + clean tables | P1 |
-| 3 | Polymarket ingestion: Fed/CPI and Bitcoin markets, price history, trades | raw + clean tables | P2 |
-| 4 | Macro, rates & market data: FRED/ALFRED, S&P 500, VIX, MOVE, Cleveland nowcast, Bloomberg if available, BTC options | raw + clean tables | P3 / P4 |
-| 5 | Outcomes and bad-state labels: first-release CPI, Fed target range, Kalshi `result`, equity reaction (validation), badness betas | outcomes, labels | P3 |
-| 6 | Harmonise: one schema, UTC timestamps, YES-equivalent prices, ladder markets turned into distributions, implied moments | contracts, prices | P1 / P2 |
-| 7 | Panel: one row per contract × horizon (60d, 30d, 14d, 7d, 1d, 1h before resolution) | analysis panel | P4 |
-| 8 | Core test: premium by bad/good, horizon and price bin; logit calibration regression; longshot controls (bins, symmetry, placebo) | tables, figures | P3 |
-| 9 | Premium & risk: risk interactions, Piazzesi–Swanson regressions, rates co-movement | tables, figures | P3 (+P1) |
+| 3 | Polymarket ingestion: Fed/CPI and Bitcoin markets, price history, trades | raw + clean tables | P4 |
+| 4 | Macro, rates & market data: FRED/ALFRED, S&P 500, VIX, MOVE, Cleveland nowcast, Bloomberg if available, BTC options | raw + clean tables | P3 (BTC options: P4) |
+| 5 | Outcomes and bad-state labels: first-release CPI, Fed target range, Kalshi `result`, equity reaction (validation), badness betas | outcomes, labels | P2 |
+| 6 | Harmonise: one schema, UTC timestamps, YES-equivalent prices, ladder markets turned into distributions, implied moments | contracts, prices | P1 |
+| 7 | Panel: one row per contract × horizon (60d, 30d, 14d, 7d, 1d, 1h before resolution) | analysis panel | P1 |
+| 8 | Core test: premium by bad/good, horizon and price bin; logit calibration regression; longshot controls (bins, symmetry, placebo) | tables, figures | P2 |
+| 9 | Premium & risk: risk interactions, Piazzesi–Swanson regressions, rates co-movement | tables, figures | P3 |
 | 10 | ML: size and timing of overpricing | mispricing estimates, importance plots, change points | P4 |
-| 11 | Extension: Polymarket Bitcoin vs option-implied probabilities | comparison | P2 / P4 |
-| 12 | Live tests: Nov 10 CPI, Dec 9 FOMC, Dec 10 CPI | live-test table/slide | P1 / P4 |
+| 11 | Extension: Polymarket Bitcoin vs option-implied probabilities | comparison | P4 |
+| 12 | Live tests: Nov 10 CPI (from candles), Dec 9 FOMC, Dec 10 CPI | live-test table/slide | P1 (capture) / P4 (scoring) |
 | 13 | Robustness, figures, slides | final deck, report | all |
 
 ```mermaid
@@ -209,7 +209,7 @@ flowchart LR
 
 ## 5. Data sources
 
-All API details come from public documentation. The Kalshi endpoints below are documented but **not yet smoke-tested by us**. **First task (6–8 Nov), a smoke test:** download one Kalshi CPI market, one Polymarket Fed market and one FRED series, and check where Bitcoin option history can come from.
+All API details come from public documentation. The Kalshi endpoints below are documented but **not yet smoke-tested by us**. **First task (17–22 Nov), a smoke test:** download one Kalshi CPI market, one Polymarket Fed market and one FRED series, and check where Bitcoin option history can come from.
 
 ### 5.1 Overview
 
@@ -346,13 +346,13 @@ $$
 
 | Date (ET) | Rome time | Event | What we do |
 |---|---|---|---|
-| **Tue 10 Nov 2026, 08:30** | 14:30 | October 2026 CPI | Snapshot every CPI strike at T-1d close and T-1h. Report raw vs. risk-adjusted distribution. Record outcome. |
+| **Tue 10 Nov 2026, 08:30** | 14:30 | October 2026 CPI | Not captured live (no snapshot was running). Score it from historical candlesticks at T-1d and T-1h as an **illustration only**: no orderbook depth, and not pre-registered. Report raw vs. risk-adjusted distribution and the outcome. |
 | **Mon–Tue 7–8 Dec** | – | **Our presentation** | Present a *pre-registered* risk-adjusted probability for Dec 9, before the outcome is known. |
 | **Wed 9 Dec 2026, 14:00** | 20:00 | FOMC (with projections) | A hike is live (see Stage 1). Score raw vs. adjusted. |
 | **Thu 10 Dec 2026, 08:30** | 14:30 | November 2026 CPI | Second CPI live point. Add to the final submission on 11 Dec. |
 
 Procedure:
-1. **Freeze the model at the analysis freeze (Tue 1 Dec)**: git tag `v-analysis-freeze`, with the spec written in `docs/preregistration.md`. No re-fitting after that date.
+1. **Freeze the model at the analysis freeze (Wed 2 Dec)**: git tag `v-analysis-freeze`, with the spec written in `docs/preregistration.md`. No re-fitting after that date.
 2. A scheduled GitHub Action (Section 11.3) snapshots orderbooks and prices for the live events, because historical candlesticks do not keep full orderbook depth.
 3. Report the raw Kalshi probability, the risk-adjusted probability, the realised outcome, and the Brier/log loss of each. **One event proves nothing statistically.** Present it as an illustration, not as evidence.
 
@@ -360,7 +360,7 @@ Procedure:
 
 ## 8. Open pipeline decisions
 
-Settle these at **Gate 1 (11 Nov)**; settle the "bad" definitions at **Gate 2 (20 Nov)**. Log every choice in `docs/decisions.md`.
+Settle these at **Gate 1 (Mon 23 Nov)**; settle the "bad" definitions at **Gate 2 (Thu 26 Nov)**. Log every choice in `docs/decisions.md`.
 
 | Decision | Options | Recommended default |
 |---|---|---|
@@ -420,7 +420,7 @@ finance-big-data-project/
 ├── docs/
 │   ├── data_notes/             # one note per dataset: source, coverage, known problems (owner + reviewer)
 │   ├── decisions.md            # dated log of pipeline choices
-│   └── preregistration.md      # live-test spec, frozen 1 Dec
+│   └── preregistration.md      # live-test spec, frozen 2 Dec
 ├── reports/
 │   ├── figures/
 │   ├── tables/
@@ -468,7 +468,7 @@ finance-big-data-project/
 - One GitHub Issue per task; Project board with columns *Backlog → In progress → Review → Done*.
 - Commit messages: `feat:`, `fix:`, `data:`, `docs:`, `refactor:`.
 - **Never commit data or secrets.** Share processed parquet files through a shared Drive folder if needed. Commit only tiny fixtures in `tests/samples/`.
-- Tags: `v-data-freeze` (25 Nov), `v-analysis-freeze` (1 Dec, also the live-test freeze), `v-presentation` (7 Dec), `v-final` (11 Dec).
+- Tags: `v-data-freeze` (29 Nov), `v-analysis-freeze` (2 Dec, also the live-test freeze), `v-presentation` (7 Dec), `v-final` (11 Dec).
 
 ### 11.2 CI — `.github/workflows/ci.yml`
 
@@ -508,7 +508,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: live-${{ github.run_id }}, path: data/live/ }
 ```
-Enable it by **Sun 8 Nov**, before the 10 Nov CPI. Disable it after 10 Dec. As a backup, also run `snapshot` manually from a laptop at T-1d and T-1h, because scheduled Actions can be delayed at busy times.
+Enable it by **Wed 2 Dec**, before the 9 Dec FOMC (this week already if P4 needs the forward BTC panel). Disable it after 10 Dec. As a backup, also run `snapshot` manually from a laptop at T-1d and T-1h, because scheduled Actions can be delayed at busy times.
 
 ### 11.4 Reproducibility
 - `uv run python pipeline.py all` = fetch → panel → analysis → figures. Every figure in the slides must be reproducible from the repo.
@@ -519,36 +519,48 @@ Enable it by **Sun 8 Nov**, before the 10 Nov CPI. Disable it after 10 Dec. As a
 
 ## 12. Team, timeline & presentation
 
-### Roles (assign names in the first meeting)
+### Roles (assign names at the kickoff)
 
-| Role | Name | Data phase | Analysis phase |
-|---|---|---|---|
-| **P1: Kalshi** | _tbd_ | Kalshi ingestion (live + historical, legacy-ticker map, placebo series), ladder → distribution, quality checks, live snapshots | Premium tables for Fed and CPI; live-test scoring; help with rates co-movement |
-| **P2: Polymarket** | _tbd_ | Polymarket ingestion, mapping to Kalshi buckets where possible | Bitcoin contracts (extension); Kalshi vs. Polymarket if used |
-| **P3: Outcomes and core test** | _tbd_ | Calendar, first-release CPI, Fed outcomes, FRED/market data, bad labels + equity validation | Logit regression with bad interaction, longshot controls, H1–H4, PS regressions |
-| **P4: ML and integration** | _tbd_ | Repo structure, config, QA of all datasets, options-data feasibility | ML model (H5), Bitcoin vs. options, pre-registration |
+Each person owns **one data stage and one analysis stage end to end**, presents their own results, and takes one team chore. The workload is roughly equal: P1 has the hardest data engineering but no heavy econometrics; P2 has the headline test with lighter data work (outcomes come mostly from Kalshi's `result`); P3 has many small regressions on clean data; P4 has ML plus the riskiest extension.
 
-Each person owns their dataset end to end and writes a short note in `docs/data_notes/` (source, coverage, known problems). Someone else reviews it.
+| Role | Name | Data | Analysis | Slides | Chore |
+|---|---|---|---|---|---|
+| **P1: Kalshi & panel** | _tbd_ | Stage 2 Kalshi ingestion (live + historical, legacy-ticker map, weather placebo series); Stage 6 harmonise (mid prices, filters, ladder → buckets); Stage 7 panel | Stage 12 live capture (snapshots for 9–10 Dec) | Data & pipeline; live test | Stage 0 config, CI, repo hygiene |
+| **P2: Outcomes & core test** | _tbd_ | Stage 1 event calendar; Stage 5 outcomes, bad labels, equity validation, badness betas | Stage 8: reliability tables, logit calibration, premium regression with price bins, tail symmetry, placebo DiD (**H1–H2**); shared event-block bootstrap helper | Theory & bad states; core result | `docs/decisions.md`, runs the Gates |
+| **P3: Macro & risk** | _tbd_ | Stage 4 FRED/ALFRED, S&P 500, VIX, MOVE, EPU, 2y, SOFR, business-cycle series, Cleveland nowcast | Stage 9: risk interactions, horizon profile, Piazzesi–Swanson regressions, rates co-movement, regime comparison (**H3–H4**, idea I) | Premium & risk; Kalshi vs. rates | Slide template, timed run-throughs |
+| **P4: ML & extension** | _tbd_ | Stage 3 Polymarket BTC + Deribit options (feasibility first); `make_fake_panel()` | Stage 10 ML: LightGBM, leave-one-event-out CV, SHAP, change points (**H5**); Stage 11 extension; risk-adjusted Dec 9 call and live scoring | When it appears (ML); BTC extension | `docs/preregistration.md`, `pipeline.py all` |
 
-### Timeline (today: Fri 6 Nov 2026)
+**How we avoid blocking on the panel (P1 is the critical path):**
+1. The panel schema in Section 10 is **locked at the kickoff**. Changes after that go through `docs/decisions.md`.
+2. P4 pushes `make_fake_panel()` (synthetic rows in the exact schema) on day one. P2, P3 and P4 write and debug their analysis code on it and switch to the real panel when it lands.
+3. P2 delivers the event calendar first, because P1 needs event times to cut the horizons. P3's and P4's data sources depend on nobody, so they start at once.
+
+Each person writes a short note in `docs/data_notes/` for their dataset (source, coverage, known problems). Someone else reviews it.
+
+### Timeline (updated Tue 17 Nov 2026; full-time work starts Mon 23 Nov)
+
+The original plan (kickoff 6 Nov) slipped. The fixed dates are the presentation (7–8 Dec), the live events (9–10 Dec) and the submission (11 Dec), so the build and analysis phases are compressed into two weeks.
 
 | Dates | Milestone | Who |
 |---|---|---|
-| **6–8 Nov** | Kickoff, assign roles. **Smoke tests on all data sources** (one Kalshi CPI market, one Polymarket Fed market, one FRED series, Bitcoin options history). Ask about Bloomberg access. **Live snapshot running by Sun 8 Nov.** | All |
-| **Tue 10 Nov** | October CPI live capture (14:30 Rome) | P1 |
-| **Wed 11 Nov: Gate 1** | Go/no-go per block: is history deep enough? Is Bitcoin options history available? If not, use a forward snapshot panel or drop the extension. Settle the Section 8 decisions. | All |
-| 9–20 Nov | Ingestion, calendar, outcomes, macro data; data audit (coverage, liquidity, stale tails, legacy tickers, Oct 2025 CPI gap); data notes written and reviewed | P1–P4 |
-| **Fri 20 Nov: Gate 2** | Enough events per type? Agree the "bad" definitions (incl. equity validation result) | All |
-| 21–25 Nov | Harmonise, panel. **Data freeze Wed 25 Nov** (tag `v-data-freeze`) | P1, P2, P4 |
-| 21 Nov – 1 Dec | Core test, premium & risk, rates, ML, extension. **Analysis freeze Tue 1 Dec** (tag `v-analysis-freeze`, pre-registration of the Dec 9 call) | P3, P4, P2 |
-| 2–6 Dec | Slides, **two timed run-throughs (≤ 20 min)**, mock Q&A; prepare our questions for other groups | All |
+| **17–22 Nov** (light week) | Put names on P1–P4. Everyone: `uv sync`, `.env` with `FRED_API_KEY`, and a **smoke test of their own source** (one Kalshi CPI market, one FRED series, Polymarket BTC + Deribit). Ask the professor about Bloomberg access and the exact deliverable. P2 drafts the calendar. P4 checks whether historical Deribit chains exist; if not, starts the forward snapshot now or plans for fallback B/C. | All |
+| **Mon 23 Nov: Kickoff + Gate 1** | Lock the panel schema and the Section 8 decisions. Go/no-go on history depth per block and on the BTC extension. P4 pushes `make_fake_panel()`. | All |
+| **Tue 24 Nov** | Event calendar on `main` | P2 |
+| 23–26 Nov | Kalshi pulls + harmonise (P1); outcomes, bad labels, equity validation (P2); macro data (P3); Polymarket/Deribit pulls (P4). Analysis code written against the fake panel. Data notes written and reviewed. | All |
+| **Thu 26 Nov: Gate 2** | **v0 panel on real data** (CPI, 7d horizon). Enough events per type? Agree the "bad" definitions (incl. equity validation result). Final go/no-go on the extension. | All |
+| **Sun 29 Nov: Data freeze** | Full panel: FOMC + CPI + placebo, all horizons. Tag `v-data-freeze`. | P1 |
+| 30 Nov – 2 Dec | Core test, premium & risk, ML, extension on the real panel. Live snapshot workflow enabled. | P2, P3, P4 / P1 |
+| **Wed 2 Dec: Analysis freeze** | Tag `v-analysis-freeze`. Dec 9 call pre-registered in `docs/preregistration.md`. No re-fitting after this. | P4 |
+| 3–6 Dec | Thu 3: each person drafts their own two slides. Fri 4: deck assembled. **Sat 5 and Sun 6: two timed run-throughs (≤ 20 min)**, mock Q&A, prepare our questions for other groups. | All (P3 leads) |
 | **7–8 Dec** (+ two other days TBD) | Presentation (attendance mandatory) | All |
+| Tue 8 Dec (T-1d) / Wed 9 Dec 19:00 Rome (T-1h) | Manual snapshot from a laptop as a backup to the scheduled workflow | P1 |
 | Wed 9 Dec (20:00 Rome) / Thu 10 Dec (14:30 Rome) | Score the FOMC and CPI live points; update the live-test slide and report | P1, P4 |
 | **Fri 11 Dec** | Submission deadline per the slides ("Friday 11/12"). Confirm the exact deliverable and date with the professor. Tag `v-final`. | All |
 
 ### Minimum viable project vs. stretch goals
-- **MVP (by data freeze + analysis freeze):** FOMC + CPI panel → reliability tables by state → logit and premium regressions with price bins and tail symmetry → PS regression → one rates co-movement figure → Nov 10 live point.
+- **MVP (by data freeze + analysis freeze):** FOMC + CPI panel → reliability tables by state → logit and premium regressions with price bins and tail symmetry → PS regression → one rates co-movement figure → Nov 10 CPI scored from historical candles (illustration only; it was not captured live or pre-registered).
 - **Stretch:** placebo DiD, ML mispricing + SHAP + change points, BTC vs. options (or B/C), regime comparison (I), Dec 9/10 live points, maker/taker split.
+- **If we fall behind, cut in this order:** maker/taker split → change points → BTC extension (fall back to B or C, or drop) → ML SHAP. Never cut the tail-symmetry test: it is our main identification.
 
 ### Grading (from the lecture slides)
 **40%** presentation, **40%** project quality, **20%** answers to questions *and our own questions to other groups*.
@@ -563,7 +575,7 @@ Each person owns their dataset end to end and writes a short note in `docs/data_
 7. Premium and risk: VIX, beta, horizon, regimes; Kalshi vs. rates markets
 8. When it appears (ML)
 9. Bitcoin vs. options (extension)
-10. Live test: Nov 10 CPI + pre-registered Dec 9 FOMC call
+10. Live test: pre-registered Dec 9 FOMC call (+ Nov 10 CPI from candles as an illustration)
 11. Robustness and limits
 12. Conclusion and **two questions for the audience**
 
