@@ -16,7 +16,7 @@ Outputs (in data/raw/kalshi/weather/ of the repo):
 
 Safe to stop at any time: candles saved every 500 contracts; re-running skips what is done.
 """
-import os, time
+import os, sys, time
 import requests, pandas as pd
 
 B = "https://api.elections.kalshi.com/trade-api/v2"
@@ -24,6 +24,11 @@ SERIES = ["KXHIGHNY", "KXHIGHCHI", "KXHIGHMIA", "KXHIGHAUS"]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repo root
 OUT = os.path.join(ROOT, "data", "raw", "kalshi", "weather"); os.makedirs(OUT, exist_ok=True)
 MK, CD = os.path.join(OUT, "kalshi_weather_markets.parquet"), os.path.join(OUT, "kalshi_weather_candles.parquet")
+# --reverse: start from the END of the contract list and write to a separate file, so a second
+# machine (other IP = its own rate limit) can work in parallel; merge the two files afterwards.
+REVERSE = "--reverse" in sys.argv
+if REVERSE:
+    CD = os.path.join(OUT, "kalshi_weather_candles_rev.parquet")
 S = requests.Session()
 
 
@@ -87,7 +92,12 @@ def candles(r):
 
 done = pd.read_parquet(CD) if os.path.exists(CD) else pd.DataFrame()
 have = set(done.ticker) if len(done) else set()
+other = CD.replace("_rev.parquet", ".parquet") if REVERSE else CD.replace(".parquet", "_rev.parquet")
+if os.path.exists(other):                      # contracts already done by the other direction
+    have |= set(pd.read_parquet(other, columns=["ticker"]).ticker)
 todo = mk[(mk.volume_fp.astype(float) > 0) & ~mk.ticker.isin(have)]
+if REVERSE:
+    todo = todo.iloc[::-1]
 print(len(todo), "traded contracts to download", flush=True)
 rows = []
 for i, r in enumerate(todo.itertuples(), 1):
