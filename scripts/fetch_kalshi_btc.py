@@ -12,6 +12,14 @@ Outputs (in data/raw/kalshi/btc/ of the repo):
 
 Markets settled before the Kalshi "historical cutoff" are served by /historical/*,
 newer ones by the live endpoints. Re-running skips events already downloaded.
+
+API format change (found 2026-11-30): the live endpoints now return "close_dollars", "volume_fp",
+"open_interest_fp" instead of "close", "volume", "open_interest"; both formats are read.
+With --refetch-live: re-download only the candles of "live" contracts that traded (the first run
+stored them empty) and replace their rows in kalshi_btc_candles.parquet; nothing else is touched.
+Contracts listed as "live" at download may have moved to /historical since (the cutoff advances):
+candles() then falls back to /historical. --refetch-live --missing-only: only the live contracts
+that still have no quoted candle.
 """
 import os, sys, time, json, threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -52,6 +60,71 @@ def paged(path, params, key):
         d = get(path, p) or {}
         out += d.get(key, []); cur = d.get("cursor")
         if not cur or not d.get(key): return out
+
+
+def num(d, *keys):
+    """First non-empty value among keys (old API: "close", "volume"; new API: "close_dollars", "volume_fp")."""
+    for x in keys:
+        if d is not None and d.get(x) is not None:
+            return float(d[x])
+    return None
+
+
+def candles(row):
+    o = int(pd.Timestamp(row.open_time).timestamp()); c = int(pd.Timestamp(row.close_time).timestamp()) + 3600
+    p = {"period_interval": 60, "start_ts": o, "end_ts": c}
+    if row.source == "historical":
+        d = get(f"/historical/markets/{row.ticker}/candlesticks", p)
+    else:
+        d = get(f"/series/KXBTCD/markets/{row.ticker}/candlesticks", p)
+        if not (d or {}).get("candlesticks"):   # moved to /historical since the download (the cutoff advances)
+            d = get(f"/historical/markets/{row.ticker}/candlesticks", p)
+    out = []
+    for k in (d or {}).get("candlesticks", []):
+        out.append({"ticker": row.ticker, "ts": k["end_period_ts"],
+                    "yes_bid": num(k.get("yes_bid"), "close", "close_dollars"),
+                    "yes_ask": num(k.get("yes_ask"), "close", "close_dollars"),
+                    "last": num(k.get("price"), "close", "close_dollars"),
+                    "prev": num(k.get("price"), "previous", "previous_dollars"),
+                    "volume": num(k, "volume", "volume_fp"),
+                    "open_interest": num(k, "open_interest", "open_interest_fp")})
+    return out
+
+
+# 0. --refetch-live: replace the candles of the traded "live" contracts, keep everything else ----
+if "--refetch-live" in sys.argv:
+    mk0 = pd.read_parquet(os.path.join(OUT, "kalshi_btc_markets.parquet"))
+    live = mk0[mk0.source.eq("live") & pd.to_numeric(mk0.volume_fp, errors="coerce").gt(0)]
+    if "--missing-only" in sys.argv:   # only the live contracts that still have no quoted candle
+        have = pd.read_parquet(os.path.join(OUT, "kalshi_btc_candles.parquet"), columns=["ticker", "yes_bid"])
+        live = live[~live.ticker.isin(have.ticker[have.yes_bid.notna()])]
+    if "--test" in sys.argv:
+        live = live.head(20)
+    print(len(live), "live contracts with volume > 0 -> candles", flush=True)
+    rows, failed, t0 = [], [], time.time()
+    with ThreadPoolExecutor(8) as ex:
+        futs = {ex.submit(candles, r): r.ticker for r in live.itertuples()}
+        for i, f in enumerate(as_completed(futs), 1):
+            try:
+                rows += f.result()
+            except Exception as err:
+                failed.append(futs[f])
+            if i % 1000 == 0:
+                print(f"live candles: {i}/{len(live)} contracts, {(time.time() - t0) / 60:.1f} min", flush=True)
+    new = pd.DataFrame(rows, columns=["ticker", "ts", "yes_bid", "yes_ask", "last", "prev", "volume", "open_interest"])
+    new["ts"] = pd.to_datetime(new.ts, unit="s", utc=True)
+    print(f"{len(new)} candle rows, bid filled {new.yes_bid.notna().mean():.1%}, failed contracts: {len(failed)}", flush=True)
+    if "--test" in sys.argv:
+        print(new.head(10).to_string()); sys.exit()
+    if failed:
+        sys.exit(f"{len(failed)} contracts failed (e.g. {failed[:3]}): file NOT modified, re-run the command")
+    path = os.path.join(OUT, "kalshi_btc_candles.parquet")
+    old = pd.read_parquet(path)
+    out = pd.concat([old[~old.ticker.isin(live.ticker)], new], ignore_index=True)
+    out.to_parquet(path)
+    print(f"DONE: {len(new)} live candle rows replaced | {len(out)} rows in total, "
+          f"{out.yes_bid.notna().mean():.1%} with a bid", flush=True)
+    sys.exit()
 
 
 # 1. list daily 17:00 events --------------------------------------------------
@@ -105,23 +178,7 @@ mk = mk[mk.volume_fp.astype(float) > 0]
 print(len(mk), "contracts with volume > 0 -> candles", flush=True)
 
 
-# 3. hourly candles ---------------------------------------------------------------
-def candles(row):
-    o = int(pd.Timestamp(row.open_time).timestamp()); c = int(pd.Timestamp(row.close_time).timestamp()) + 3600
-    p = {"period_interval": 60, "start_ts": o, "end_ts": c}
-    if row.source == "historical":
-        d = get(f"/historical/markets/{row.ticker}/candlesticks", p)
-    else:
-        d = get(f"/series/KXBTCD/markets/{row.ticker}/candlesticks", p)
-    out = []
-    for k in (d or {}).get("candlesticks", []):
-        f = lambda dct, key: None if dct is None or dct.get(key) is None else float(dct[key])
-        out.append({"ticker": row.ticker, "ts": k["end_period_ts"],
-                    "yes_bid": f(k.get("yes_bid"), "close"), "yes_ask": f(k.get("yes_ask"), "close"),
-                    "last": f(k.get("price"), "close"), "prev": f(k.get("price"), "previous"),
-                    "volume": f(k, "volume"), "open_interest": f(k, "open_interest")})
-    return out
-
+# 3. hourly candles (candles() is defined at the top) ------------------------------
 def do_event(e, g):
     path = os.path.join(CAND, f"{e}.parquet")
     if os.path.exists(path): return 0
