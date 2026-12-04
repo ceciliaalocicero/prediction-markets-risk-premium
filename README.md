@@ -4,8 +4,6 @@ Final project, *Finance with Big Data* (Bocconi, 20598).
 
 Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
-> **Key dates:** presentation **7–8 Dec 2026** (two more days TBD; attendance mandatory) · final files to the professor **Fri 11 Dec 2026** (confirm the exact deliverable with the professor).
-
 Contents of this repo:
 - `README.md`: this file (context, design, pipeline, workflows, plan)
 - `pipeline_outline.ipynb`: the skeleton we fill in, section by section (one section per pipeline stage)
