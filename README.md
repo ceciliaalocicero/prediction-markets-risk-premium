@@ -1,6 +1,7 @@
 # Do prediction markets price financial risk like financial markets do?
 
 Final project, *Finance with Big Data* (Bocconi, 20598).
+
 Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
 > **Key dates:** presentation **7–8 Dec 2026** (two more days TBD; attendance mandatory) · final files to the professor **Fri 11 Dec 2026** (confirm the exact deliverable with the professor).
