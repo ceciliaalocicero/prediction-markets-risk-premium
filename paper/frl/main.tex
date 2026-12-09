@@ -1,0 +1,222 @@
+%% Finance Research Letters -- rough draft
+%% Build: tectonic main.tex   (or: latexmk -pdf main.tex)
+%% Body text must stay under 2,500 words (abstract, references, tables,
+%% figures and appendices excluded). Count with: texcount -sub=section main.tex
+\documentclass[review,authoryear]{elsarticle}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{lineno}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../../reports/figures/}}
+\linenumbers
+
+%% Draft helpers: delete before submission
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\ct}{\,\textcent}
+
+\journal{Finance Research Letters}
+
+%% Drop the 'Preprint submitted to' footer, which collides with the title-page footnote
+\makeatletter
+\def\ps@pprintTitle{\let\@oddhead\@empty\let\@evenhead\@empty\def\@oddfoot{\hfil\thepage\hfil}\let\@evenfoot\@oddfoot}
+\makeatother
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Overpriced tails, not crash insurance:\\ Evidence from Kalshi macro and Bitcoin contracts}
+
+%% TODO: order of authors, corresponding author, e-mail addresses.
+\author[bocconi]{Cecilia Lo Cicero}
+\author[bocconi]{Sara Pulidori}
+\author[bocconi]{Alissa Sharuda\corref{cor1}}
+\author[bocconi]{Nico Visentin}
+\cortext[cor1]{Corresponding author. E-mail: \todo{address}}
+\affiliation[bocconi]{organization={Bocconi University},
+            addressline={Via Roentgen 1},
+            city={Milan},
+            postcode={20136},
+            country={Italy}}
+
+\begin{abstract}
+Prediction-market prices are risk-neutral and may embed an insurance premium on bad outcomes. We test this on Kalshi. In 1,608 macroeconomic contracts across 140 release days, the side that pays when stocks fall is not significantly overpriced (+1.7 cents per \$1; 95\% interval $-2.0$ to $+5.5$), and for Fed decisions the premium is below half a cent. In daily Bitcoin contracts, both tails are overpriced by 2.5--3.0 cents, equally, and far tails trade above Deribit option-implied probabilities. Tail overpricing on Kalshi is symmetric: it reflects a taste for longshots, not demand for crash insurance.
+\end{abstract}
+
+\begin{keyword}
+Prediction markets \sep Kalshi \sep Risk-neutral probabilities \sep Favourite--longshot bias \sep Tail risk \sep Bitcoin options
+\JEL G13 \sep G14 \sep G41 \sep E44
+\end{keyword}
+
+\end{frontmatter}
+
+%% ---------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Prediction markets now quote probabilities for macroeconomic releases and asset prices, and researchers and policymakers increasingly read these quotes as forecasts \citep{DiercksKatzWright2026}. A contract price, however, is a risk-neutral probability \citep{WolfersZitzewitz2006,Manski2006}. If a contract pays in states where marginal utility is high, such as a hawkish surprise that hits equities or a crash in a risky asset, investors should pay more than its physical probability, as they do for out-of-the-money index puts. \citet{DiercksKatzWright2026} state this caveat explicitly and report suggestive evidence that Kalshi prices overstate the odds of higher inflation and unemployment. \citet{Fabi2026} find that Polymarket Bitcoin contracts paying on price dips trade above option-implied values and interpret the wedge as a downside tail-risk premium.
+
+A competing explanation predicts the same sign. Cheap contracts in betting markets trade above their win frequency, the favourite--longshot bias \citep{ThalerZiemba1988,SnowbergWolfers2010}, and \citet{BurgiDengWhelan2025} document it across more than 300,000 Kalshi contracts. Because a bad state is usually also a longshot, an average premium on bad-state contracts cannot by itself tell insurance from a taste for longshots.
+
+This letter separates the two on Kalshi with two designs. For macroeconomic releases, we compare the side of a contract that pays in the bad state with the side that does not, within the same price bucket, and label the bad state by the real-time stock-market response to the surprise. For Bitcoin, where both tails trade every day, we compare the crash tail with the rally tail at the same distance and at the same price: an insurance premium makes the crash tail dearer, a longshot bias does not. We also compare Kalshi with probabilities implied by Deribit options on the same event at the same time, a test that needs no realised outcomes.
+
+We report three findings. First, in macro contracts the insurance side is overpriced by 1.7\ct{} per \$1, with a 95\% interval of $-2.0$ to $+5.5$\ct; for Fed decisions the premium is $-0.4$\ct{} with an interval of $-1.1$ to $+0.4$\ct. Second, in Bitcoin contracts both tails are overpriced by 2.5--3.0\ct{} between one and three standard deviations from the spot price, and the crash tail is not dearer than the rally tail, including at equal prices. Third, beyond two standard deviations Kalshi prices both tails 1.3--1.6\ct{} above the option market, a gap that has narrowed as Kalshi became more liquid.
+
+Tail overpricing on Kalshi is therefore symmetric. It resembles a demand for lottery-like payoffs \citep{BarberisHuang2008} rather than a demand for insurance. For users of these prices, Fed contracts can be read as probabilities to within half a cent, while tail contracts on volatile assets overstate both tails by similar amounts.
+
+%% ---------------------------------------------------------------------
+\section{Data}
+\label{sec:data}
+
+\subsection{Kalshi macroeconomic contracts}
+
+We use Kalshi contracts on the Fed funds target (series KXFED, KXFEDDECISION), headline and core CPI (monthly and annual changes), nonfarm payrolls, the unemployment rate and GDP growth. Each release is a ladder of binary contracts that pay \$1 if the published value is above a strike. Kalshi's listed close time often differs from the actual release, so we rebuild release times from ALFRED first-release vintages and the FOMC calendar; with these, we reproduce the settlement of all 1,626 contracts we can check.
+
+The price is the midpoint of the last quote before the release minus a horizon (one day in the main test; seven and thirty days as robustness). A quote is usable if it is two-sided, has a spread of at most 10\ct, belongs to a contract that has already traded and is at most three days old. We drop contracts that violate the monotonicity of the strike ladder. The test sample has 1,608 contracts on 140 release days from July 2022 to \todo{end month} 2026.
+
+\paragraph{Which outcome is bad?} Whether hawkish news is bad for stocks depends on the inflation regime. We regress the S\&P 500 return on each release day on the standardised surprise (actual minus Bloomberg survey median) and its interaction with the latest CPI inflation, pooled across release types and estimated only on earlier releases. The fitted response labels, in real time, the side of each contract that pays when stocks fall. Hawkish news lowered stock prices from mid-2022 to mid-2023 and has had a small positive effect since, so the market-based label departs from a fixed rule (``higher inflation is bad''), which we keep as a robustness check.
+
+\subsection{Kalshi Bitcoin contracts and option benchmark}
+
+Kalshi lists daily contracts paying \$1 if Bitcoin is above a strike $K$ at 17:00 ET, settled on the CF Benchmarks BRTI index. From March 2024 to November 2026 we have 44,385 such contracts on 894 days. We take the last usable quote (same filters, at most three hours old) six hours before the close, with one and twelve hours as robustness. Each contract is mapped to a tail event: a \emph{crash} if the strike is below spot (the event is that Bitcoin ends below $K$, the NO side) and a \emph{rally} if it is above (the YES side). Distance from spot is measured in standard deviations (sd) of the log return over the remaining horizon. Before any test we fixed the main zone at 1--3 sd: closer strikes are not tails, and beyond 3 sd half of the quotes sit at the 1.5\ct{} price floor.
+
+The option benchmark uses 7.9 million Deribit Bitcoin option trades. For each Kalshi quote we fit a quadratic implied-volatility smile to trades in the preceding two hours on the first expiry after the Kalshi close (08:00 UTC the next day, 10--11 hours later) and read the probability of the Kalshi event at the same standardised distance \citep{BreedenLitzenberger1978}. Because volatility is higher during US trading hours, variance is rescaled to the Kalshi horizon with an intraday factor (about 1.14 at six hours) estimated on past days only. We measure the bias from this maturity mismatch on the option data and bound it at 0.56\ct; gaps between the two markets are tested against this bound. In all, 35,624 Kalshi quotes on 866 days have an option-implied probability.
+
+%% ---------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+For contract $i$ with price $p_i$ and outcome $Y_i \in \{0,1\}$, the premium is $\pi_i = p_i - Y_i$: positive values mean the contract paid less often than its price implied. For macro contracts we estimate
+\begin{equation}
+\pi_i = \sum_{b} \delta_b \, \mathbf{1}\{p_i \in B_b\} + \gamma \, I_i + \varepsilon_i ,
+\label{eq:macro}
+\end{equation}
+where $B_b$ are price buckets with edges at 0, 10, 25, 50, 75, 90 and 100\ct{}, and $I_i = +1$ if the YES side pays in the bad state and $-1$ if the NO side does. The bucket effects $\delta_b$ absorb any longshot bias, so $\gamma$ is the insurance premium at a given price. Standard errors are clustered by release day.
+
+For Bitcoin, let $q^K_i$ be the Kalshi price of tail event $i$, $q^D_i$ its option-implied probability and $Y_i$ its outcome. We estimate the mean of three quantities by side and distance: the Kalshi premium $q^K_i - Y_i$, the option premium $q^D_i - Y_i$, and the gap $q^K_i - q^D_i$, which needs no outcome. An insurance premium predicts crash minus rally $> 0$ in the first two; a pure longshot bias predicts zero. Standard errors are clustered by day, since all strikes of a day share one closing price. The nine main tests (three quantities, crash, rally and their difference) were fixed in advance; we report Holm and Benjamini--Hochberg adjustments \citep{Holm1979}.
+
+%% ---------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\subsection{Macro contracts: no detectable insurance premium}
+
+Table~\ref{tab:macro} reports $\gamma$ from Eq.~\eqref{eq:macro}. The insurance side is overpriced by 1.7\ct{} in the main specification and by 2.5--3.1\ct{} in the other pooled specifications, always with the expected sign and never significantly. Fed contracts show no premium, with an interval tight enough to exclude anything above half a cent, consistent with the accuracy that \citet{DiercksKatzWright2026} report for Fed markets. CPI contracts carry the largest point estimate (3.1\ct) but also the widest interval.
+
+The result is stable across eight variants: horizons of one, seven and thirty days, a 5\ct{} spread cap, requiring a trade in the last 72, 24 or 6 hours, and labels built from Kalshi-implied rather than survey-based surprises. The premium stays between 1.1 and 2.2\ct, never significant. The premium does not shrink as the release approaches (2.0, 1.1 and 1.7\ct{} at thirty, seven and one day), which an insurance premium would predict, although these standard errors could not detect such a decline. With 140 release days, only premia above roughly 5.4\ct{} are reliably detectable, so the macro evidence bounds the premium rather than rules it out. The only cell that stands out, cheap bad-state contracts priced at 4.3\ct{} that paid 1.1\% of the time, rests on two payoffs and was found after inspecting the data; we treat it as suggestive only.
+
+\begin{table}[t]
+\centering
+\caption{Insurance premium in Kalshi macro contracts.}
+\label{tab:macro}
+\small
+\begin{tabular}{lcc}
+\toprule
+Specification & Premium (\textcent) & 95\% interval \\
+\midrule
+Market label, bucket controls (main) & $+1.7$ & $[-2.0,\ +5.5]$ \\
+Continuous label & $+3.1$ & \todo{} \\
+Fixed economic label & $+2.5$ & \todo{} \\
+CPI releases only & $+3.1$ & $[-1.8,\ +7.9]$ \\
+FOMC decisions only & $-0.4$ & $[-1.1,\ +0.4]$ \\
+\midrule
+Range over 8 robustness variants & $+1.1$ to $+2.2$ & none significant \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.5ex}
+\begin{minipage}{0.95\linewidth}\footnotesize
+\emph{Notes:} Coefficient $\gamma$ of Eq.~\eqref{eq:macro}: overpricing of the contract side that pays when the S\&P 500 falls, controlling for price buckets. Prices one day before the release; 1,608 contracts, 140 release days. Intervals use standard errors clustered by release day.
+\end{minipage}
+\end{table}
+
+\subsection{Bitcoin contracts: both tails overpriced alike}
+
+Table~\ref{tab:btc} and Fig.~\ref{fig:tails} report the Bitcoin tests. Between 1 and 3 sd, a tail event costs 5.6\ct{} on average and occurs 2.6--3.1\% of the time. Kalshi overprices the crash tail by 2.51\ct{} and the rally tail by 3.01\ct, on about 810 days each. The difference, $-0.50$\ct, is small, of the wrong sign for insurance, and insignificant. Since the two sides could trade at different prices, we also regress the premium on price buckets and a crash indicator: at equal prices the crash tail is 0.58\ct{} \emph{cheaper} ($t=-0.60$). The pattern holds at one and twelve hours, and in calm and volatile regimes alike (terciles of the DVOL index); a fear premium would grow and tilt toward the crash side on volatile days.
+
+Deribit also overprices both tails near spot (2.00 and 1.92\ct), again with no crash--rally difference. Overpricing both tails alike is the signature of a variance risk premium \citep{CarrWu2009} rather than a crash premium. The two markets part in the far tails. Beyond 2 sd, Kalshi prices the crash tail at 2.98\ct{} and the rally tail at 2.83\ct, against 1.67 and 1.20\ct{} from options: gaps of 1.31 and 1.62\ct, far above the 0.56\ct{} bound (Fig.~\ref{fig:gap}). The gap does not come from the spread: it is similar for quotes with 1\ct{} and with wide spreads. Six of the nine main tests are significant, and all six survive both multiple-testing corrections.
+
+The far-tail gap survives the choice of intraday factor, clustering by week or month, and restricting to strikes inside the range of traded options. It has narrowed as Kalshi's median spread fell from 4\ct{} in 2024--2025 to 1\ct{} in 2026, from 0.86 to 0.40\ct{} (crash) and from 1.40 to 0.97\ct{} (rally). It is not an arbitrage: a seller at the Kalshi bid would have earned 1.0--1.5\ct{} over realised frequencies before fees, but would have received about the option-implied probability ($-0.98$ to $+0.41$\ct{} relative to it).
+
+\begin{table}[t]
+\centering
+\caption{Bitcoin tail events: Kalshi, Deribit and realised frequencies.}
+\label{tab:btc}
+\small
+\begin{tabular}{lccc}
+\toprule
+ & Crash & Rally & Crash $-$ rally \\
+\midrule
+\multicolumn{4}{l}{\emph{1--3 sd from spot (main zone)}} \\
+Kalshi $-$ realised & $+2.51$ (5.71) & $+3.01$ (6.97) & $-0.50$ ($-0.80$) \\
+Deribit $-$ realised & $+2.00$ (4.58) & $+1.92$ (4.48) & $+0.08$ (0.12) \\
+Kalshi $-$ Deribit & $+0.51$ ($-1.02$)$^{\dagger}$ & $+1.09$ (7.91)$^{\dagger}$ & $-0.58$ ($-10.61$) \\
+\addlinespace
+\multicolumn{4}{l}{\emph{2--3 sd from spot}} \\
+Kalshi $-$ realised & $+2.45$ & $+2.03$ & \\
+Deribit $-$ realised & $+1.14$ (5.00) & $+0.40$ (1.22) & \\
+Kalshi $-$ Deribit & $+1.31$ (16.85)$^{\dagger}$ & $+1.62$ (19.86)$^{\dagger}$ & \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.5ex}
+\begin{minipage}{0.95\linewidth}\footnotesize
+\emph{Notes:} Mean difference in cents per \$1, six hours before the 17:00 ET close; $t$-statistics in parentheses, clustered by day. $^{\dagger}$~$t$-statistic against the 0.56\ct{} bound on the option-benchmark bias rather than against zero. \todo{add t-stats for Kalshi $-$ realised at 2--3 sd; number of quotes and days per cell.}
+\end{minipage}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{calibration_btc_tails.png}
+\caption{Kalshi price versus realised frequency of Bitcoin tail events, by side. \todo{regenerate without the in-figure title; state axes and bins in the caption.}}
+\label{fig:tails}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{gap_kalshi_deribit.png}
+\caption{Kalshi price minus option-implied probability of the same tail event, by distance from spot. \todo{regenerate: the title is cut off; draw the 0.56\ct{} bound on the option-benchmark bias as a dashed line.}}
+\label{fig:gap}
+\end{figure}
+
+\subsection{Weather placebo}
+\todo{Daily-temperature contracts have no link to stock returns, so any overpricing of cheap weather contracts is a pure longshot bias. Report the premium by price bucket and test macro against weather within buckets. Analysis not yet run; drop this subsection if it is not ready.}
+
+%% ---------------------------------------------------------------------
+\section{Discussion and conclusion}
+\label{sec:conclusion}
+
+Our evidence speaks to two readings in the literature. The macro results bound the insurance premium that \citet{DiercksKatzWright2026} flag as a possible distortion: it is not detectable overall and is absent for Fed decisions, so Kalshi's Fed probabilities need none of the risk adjustment that \citet{PiazzesiSwanson2008} apply to fed funds futures. The Bitcoin results speak to \citet{Fabi2026}, who read the wedge on Polymarket dip contracts as a downside tail-risk premium. On Kalshi daily contracts the crash and rally tails are overpriced by the same amount, and at equal prices the crash tail is not dearer. Kalshi's extra overpricing relative to options is concentrated in the far tails, where contracts are cheapest, as a longshot bias \citep{BurgiDengWhelan2025,SnowbergWolfers2010} predicts. Whether the asymmetry on Polymarket reflects its barrier contracts, its clientele or a genuine premium is an open question; our design, comparing the two tails at equal prices, can answer it. Related comparisons of prediction markets with options \citep{LeeLeeLee2026,Portnaya2026,TolmatskiyDemin2026} also find prediction-market prices above option values, but do not separate the two tails.
+
+Three limitations apply. The macro tests have low power, and the market-based bad-state label rests on a noisy stock-market response. The option benchmark requires a horizon adjustment, so we rely only on gaps well above the measured bias. Our sample ends in November 2026, while Kalshi's liquidity, and with it the gap to options, is still changing.
+
+For users of prediction-market prices, the lesson is simple. Kalshi tail prices overstate rare outcomes on both sides, by up to a few cents per dollar, and this overstatement is not compensation for risk. Fed-decision prices, by contrast, can be read as probabilities.
+
+%% ---------------------------------------------------------------------
+%% Required Elsevier statements
+\section*{CRediT authorship contribution statement}
+\todo{One line per author with CRediT roles, e.g. ``Cecilia Lo Cicero: Data curation, Formal analysis, Software, Writing -- original draft.''}
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper. \todo{confirm, including any positions held on Kalshi, Polymarket or Deribit.}
+
+\section*{Data availability}
+Kalshi and Deribit market data are public and were collected through their APIs; macroeconomic series are from FRED and ALFRED. Bloomberg survey expectations are proprietary. \todo{state where code and derived data are available, e.g. a public repository link.}
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+\todo{Required by Elsevier if AI tools were used. Template wording: ``During the preparation of this work the authors used [tool] in order to [reason]. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.''}
+
+\section*{Acknowledgements}
+\todo{Professor, course (Finance with Big Data, Bocconi), funding if any.}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{refs}
+
+\end{document}

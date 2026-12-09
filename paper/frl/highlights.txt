@@ -1,0 +1,7 @@
+Highlights
+
+- We test whether Kalshi contracts price bad outcomes like insurance.
+- Macro contracts paying when stocks fall are not significantly overpriced.
+- Fed-decision contracts carry no premium above half a cent per dollar.
+- Both Bitcoin tails are overpriced by 2.5-3 cents, the crash tail no more.
+- Far tails trade above option-implied odds: a longshot bias, not insurance.
