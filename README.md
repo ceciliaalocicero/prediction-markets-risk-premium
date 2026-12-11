@@ -316,9 +316,9 @@ The two samples differ in calibration, while reaching a similar conclusion on an
 | Additional insurance component | The main stock-label coefficient is positive but statistically imprecise. | Price-bucket regressions do not detect a larger crash premium. |
 | Outcome coverage | 140 release events in the main insurance test. | About 810 daily outcomes per side in the main tail tests. |
 
-![Macro and Bitcoin calibration using common price buckets](reports/figures/calibration_macro_vs_btc_joined.png)
+![Macro and Bitcoin calibration using common price buckets](reports/figures/calibration_macro_vs_btc.png)
 
-*Lines connect bucket averages as a visual guide; error bars show 95% confidence intervals. The figure compares YES-contract calibration across the two markets.*
+*YES price against the share of YES contracts that paid, in common price buckets; error bars show 95% confidence intervals. Macro buckets sit on the diagonal; Bitcoin traces an S, with both tails priced above their payout frequencies.*
 
 Macro prices therefore remain useful as forecasting inputs, while BTC tail prices show a common markup on rare events. The options comparison in [Section 8](#8-bitcoin-analysis--future-research) examines how much of that tail pricing is shared with derivatives markets.
 
@@ -419,7 +419,7 @@ The maturity and hour-of-day diagnostics yield an estimated method-bias threshol
 
 ![Kalshi–Deribit pricing gaps by tail distance and year](reports/figures/readme_btc_gap.png)
 
-*Gaps are cents per $1 contract at the 6h horizon. Left: 1–2 and 2–3 sd tails. Right: the 1–3 sd gap by year; 2026 is a partial year.*
+*Gaps are cents per $1 contract at the 6h horizon. Left: 1–2 and 2–3 sd tails. Right: the 1–3 sd gap by year (2024, 2025 and partial-year 2026); the dashed line marks the 0.56¢ method-bias threshold.*
 
 | Check | Finding |
 |---|---|
@@ -434,6 +434,10 @@ The maturity and hour-of-day diagnostics yield an estimated method-bias threshol
 | Serial dependence | Week/month clusters reduce the precision of the gap; weekly Holm results retain the same main rejection pattern |
 
 The nine-test family comprises the Kalshi premium, Deribit premium and cross-market gap, each for crash, rally and crash minus rally.
+
+![BTC premiums by volatility regime and at the bid, midpoint and ask](reports/figures/readme_btc_regimes_spread.png)
+
+*Kalshi price minus realised frequency, 6h horizon, 1–3 sd. Left: days split by DVOL tercile; the calm-to-volatile change is not significant and the crash side is never dearer. Right: premium at the bid, midpoint and ask, before Kalshi fees.*
 
 ### 8.4 Practical implications
 
@@ -572,7 +576,7 @@ uv run python scripts/fetch_deribit.py
 
 ## 12. Research outputs
 
-The notebook produces the macro panels and release table described in [Section 9](#9-repository-structure), displays regression and robustness tables, and saves the analysis figures below. The README also uses four chart panels exported from the project presentation.
+The notebook produces the macro panels and release table described in [Section 9](#9-repository-structure), displays regression and robustness tables, and saves the analysis figures below. The README also uses chart panels exported from the final project presentation (`FBD_presentation.pdf`).
 
 ### README figures
 
@@ -580,9 +584,10 @@ The notebook produces the macro panels and release table described in [Section 9
 |---|---|---|
 | [readme_bad_state_beta.png](reports/figures/readme_bad_state_beta.png) | §6.2 | Presentation slide 7: stock-response slope and inflation |
 | [readme_macro_premium.png](reports/figures/readme_macro_premium.png) | §6.3 | Presentation slide 8: macro estimates and robustness |
-| [calibration_macro_vs_btc_joined.png](reports/figures/calibration_macro_vs_btc_joined.png) | §6.4 | Notebook §9c.3: calibration using common price buckets |
+| [calibration_macro_vs_btc.png](reports/figures/calibration_macro_vs_btc.png) | §6.4 | Notebook §9c.3 and presentation slide 14: calibration using common price buckets |
 | [readme_btc_premiums.png](reports/figures/readme_btc_premiums.png) | §8.2 | Presentation slide 12: BTC premiums and crash–rally comparison |
 | [readme_btc_gap.png](reports/figures/readme_btc_gap.png) | §8.3 | Presentation slide 13: pricing gap by tail distance and year |
+| [readme_btc_regimes_spread.png](reports/figures/readme_btc_regimes_spread.png) | §8.3 | Presentation slide 18: premium by volatility regime and at bid/mid/ask |
 
 ### Notebook figures
 
