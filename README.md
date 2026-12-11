@@ -100,7 +100,7 @@ Let $m$ be the stochastic discount factor and $D=\mathbb{E}^P[m]$ the risk-free 
 
 $$
 \frac{p}{D}=\frac{\mathbb{E}^P[m1_A]}{\mathbb{E}^P[m]}
-=\Pr^P(A)+\frac{\operatorname{Cov}^P(m,1_A)}{\mathbb{E}^P[m]}.
+=\Pr^P(A)+\frac{\mathrm{Cov}^P(m,1_A)}{\mathbb{E}^P[m]}.
 $$
 
 A payoff when marginal utility is high can command a price above its physical probability. Using stock returns as a proxy for economic conditions, we identify insurance directions from adverse stock-market responses to macro news.
