@@ -84,11 +84,18 @@ def candles(r):
     path = (f"/historical/markets/{r.ticker}/candlesticks" if r.source == "historical"
             else f"/series/{r.series}/markets/{r.ticker}/candlesticks")
     d = get(path, p) or {}
-    f = lambda x, k: None if not x or x.get(k) is None else float(x[k])
+    def f(x, *keys):
+        """First non-empty value among keys (old API: "close", "volume"; new API: "close_dollars", "volume_fp")."""
+        for k in keys:
+            if x and x.get(k) is not None:
+                return float(x[k])
+        return None
     return [{"ticker": r.ticker, "ts": k["end_period_ts"],
-             "yes_bid": f(k.get("yes_bid"), "close"), "yes_ask": f(k.get("yes_ask"), "close"),
-             "last": f(k.get("price"), "close"), "volume": f(k, "volume"),
-             "open_interest": f(k, "open_interest")} for k in d.get("candlesticks", [])]
+             "yes_bid": f(k.get("yes_bid"), "close", "close_dollars"),
+             "yes_ask": f(k.get("yes_ask"), "close", "close_dollars"),
+             "last": f(k.get("price"), "close", "close_dollars"),
+             "volume": f(k, "volume", "volume_fp"),
+             "open_interest": f(k, "open_interest", "open_interest_fp")} for k in d.get("candlesticks", [])]
 
 done = pd.read_parquet(CD) if os.path.exists(CD) else pd.DataFrame()
 have = set(done.ticker) if len(done) else set()

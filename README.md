@@ -189,7 +189,7 @@ flowchart LR
 | First releases and release dates | ALFRED/FRED | Macro outcomes and calendar matching |
 | Rates and macro state series | FRED | Includes 2y yield, policy rate, VIX and inflation inputs to labels |
 | Survey medians and actual prints | Bloomberg | Main macro surprise benchmark |
-| S&P daily open/close | Yahoo Finance | Stock responses; FRED closing series used as a cross-check |
+| S&P daily open/close | Yahoo Finance | Stock responses |
 | BTC option trades | Deribit history API | Fitted implied-volatility smiles |
 | BTC perpetual hourly OHLC and DVOL | Deribit | Price proxy, intraday variance profile and volatility regimes |
 
