@@ -6,7 +6,7 @@ Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
 We investigate whether Kalshi contracts paying in bad economic states carry an insurance premium beyond favourite–longshot bias. The analysis combines macroeconomic contracts with a comparison of Bitcoin tail contracts and probabilities derived from Deribit options.
 
-The main analysis and reproduction workflow are contained in [notebooks/p1_data_cleaning.ipynb](notebooks/p1_data_cleaning.ipynb). The results below summarise the macro and Bitcoin analyses.
+The analysis and reproduction workflow are in [notebooks/p1_data_cleaning.ipynb](notebooks/p1_data_cleaning.ipynb).
 
 ### Setup
 
@@ -51,16 +51,14 @@ uv run jupyter lab notebooks/p1_data_cleaning.ipynb
 
 ## 1. Project context
 
-A binary prediction-market contract pays $1 when an event occurs. Its price is often interpreted as a probability, although a contract that pays in a bad economic state may also provide insurance. Our empirical question is whether contracts paying in bad states are systematically more expensive than their realised frequencies suggest, after controlling for price-level patterns such as favourite–longshot bias.
-
-The analysis has two parts:
+A binary prediction-market contract pays $1 when an event occurs. A payoff in an adverse economic state may also provide insurance, making its price higher than the event's physical probability. We examine this relationship in two settings:
 
 1. **Macro:** Kalshi contracts on FOMC decisions and rate levels, CPI, unemployment, payrolls and GDP. We build market-based bad-state labels from stock responses to macro surprises, then test for an insurance-side premium.
 2. **Bitcoin:** daily Kalshi threshold contracts compared with realised tail frequencies and probabilities derived from Deribit option trades, adjusted to the Kalshi horizon.
 
 The available macro history extends from 2021 into 2026, with different start dates across series. The BTC extraction begins in March 2024; 2026 is a partial year in the analysis sample. Usable observations depend on the quote, outcome and model-coverage filters.
 
-**Main findings.** The macro insurance coefficient is positive but statistically imprecise: +1.7¢ per $1 contract, with a reported 95% interval of −2.0 to +5.5¢. BTC tail contracts are priced above realised frequencies on both crash and rally sides, without a detectable additional crash premium. At 2–3 standard deviations from the current BTC price, Kalshi midpoints also exceed the model-derived Deribit probabilities across the tested horizons and intraday variance adjustments. The bid/ask and liquidity comparisons show how these pricing differences translate into practical implications.
+**Main findings.** Macro prices are broadly calibrated on average. BTC tail prices exceed realised payout frequencies on both sides, with no detectable additional crash-insurance premium. Kalshi also prices the far tails above the option-derived benchmark. [Section 6.4](#64-macro-versus-bitcoin) compares the two samples; Section 8 presents the BTC tests and practical implications.
 
 ---
 
@@ -79,38 +77,33 @@ The available macro history extends from 2021 into 2026, with different start da
 
 ### 3.1 Core quantity
 
-For a binary contract with price `p` and outcome `y`:
+For a binary contract paying one dollar, with price $p$ and settlement outcome $y\in\{0,1\}$:
 
 $$
 \mathrm{premium}=p-y.
 $$
 
-A positive average means the contract cost more than its realised payout frequency. The buyer's realised payoff less purchase price is `y − p`, before fees, funding and other costs. A sample average of `p − y` is a pricing-error measure; interpreting it as a systematic-risk premium requires further evidence.
+A positive average means the contract cost more than its realised payout frequency. The buyer's payoff less purchase price is $y-p$, before trading costs. We use this pricing-error measure to test whether bad-state payoffs carry an additional insurance component.
 
 ### 3.2 Hypotheses
 
 | Hypothesis | Prediction | How we test it |
 |---|---|---|
-| **H1 — Bad-state overpricing** | Cheap contracts paying in bad states have a positive average premium. This is consistent with both insurance demand and longshot bias, so it is not sufficient to distinguish them. | Compare prices with realised payout frequencies for bad-state contracts. |
-| **H2 — Insurance beyond longshot bias** | At comparable prices, contracts paying in bad states have a larger premium than contracts paying in good states. The insurance explanation predicts that good-state contracts are relatively fairly priced or underpriced; longshot bias alone predicts overpricing of cheap contracts on both sides. | Macro premium regressions with price-bucket controls and comparisons between cheap contracts with different insurance directions. |
-| **H3 — Bitcoin crash asymmetry** | At comparable prices, Bitcoin crash-tail contracts have a larger premium than rally-tail contracts. Similar premiums on both sides would instead indicate common tail overpricing, without identifying an additional crash-insurance premium. | Compare crash and rally premiums, including regressions with tail-price-bucket controls. |
-| **H Ext. — Variation with risk and horizon** | An insurance premium is larger when volatility is higher and when more time remains before resolution. | Compare premiums across volatility regimes and observation horizons. These comparisons provide supporting evidence, since liquidity, sample composition and longshot demand may also vary. |
-
-**Options benchmark.** Deribit supplies the risk-neutral benchmark used to assess how much BTC tail pricing is shared with the option market. The construction is described in [Section 8](#8-bitcoin-analysis--future-research).
-
-**Interpretation.** Evidence for an insurance premium requires an asymmetry associated with bad-state payoffs, beyond the overpricing common to cheap contracts. Failure to detect that asymmetry does not establish that the premium is exactly zero.
-
+| **H1 — Bad-state overpricing** | Cheap bad-state contracts have positive average premiums, as predicted by both insurance demand and longshot bias. | Compare prices with realised payout frequencies. |
+| **H2 — Insurance beyond longshot bias** | At comparable prices, bad-state contracts have larger premiums than good-state contracts. Insurance demand predicts fair or underpriced good-state contracts; longshot bias predicts overpricing on both sides. | Macro regressions with price-bucket controls and comparisons across insurance directions. |
+| **H3 — Bitcoin crash asymmetry** | At comparable prices, crash-tail contracts have larger premiums than rally-tail contracts. | Crash–rally comparisons, including regressions with tail-price-bucket controls. |
+| **H Ext. — Variation with risk and horizon** | Insurance premiums rise with volatility and time to resolution. | Comparisons across volatility regimes and observation horizons. |
 
 ### 3.3 Why insurance can imply a positive premium
 
-For a payoff indicator $1_A$, a stochastic discount factor $m$ and a price normalised by the risk-free discount factor:
+Let $m$ be the stochastic discount factor and $D=\mathbb{E}^P[m]$ the risk-free discount factor. For a contract paying $1_A$, its price after removing risk-free discounting is
 
 $$
-p=\frac{\mathbb{E}^P[m1_A]}{\mathbb{E}^P[m]}
-=\Pr^P(A)+\frac{\mathrm{Cov}^P(m,1_A)}{\mathbb{E}^P[m]}.
+\frac{p}{D}=\frac{\mathbb{E}^P[m1_A]}{\mathbb{E}^P[m]}
+=\Pr^P(A)+\frac{\operatorname{Cov}^P(m,1_A)}{\mathbb{E}^P[m]}.
 $$
 
-If the contract pays when marginal utility is high, its price can exceed the physical probability. With market returns as a proxy for economic conditions, insurance payoffs should be associated with weaker stocks. This motivates our stock-response labels; the fitted surprise-response slope is not itself a direct estimate of each contract's payoff covariance.
+A payoff when marginal utility is high can command a price above its physical probability. Using stock returns as a proxy for economic conditions, we identify insurance directions from adverse stock-market responses to macro news.
 
 ### 3.4 What counts as a “bad” outcome
 
@@ -137,13 +130,9 @@ The notebook also derives `bad_prob` from the fitted slope and its standard erro
 
 Macro regressions include YES-price-bucket effects and a signed insurance indicator. BTC comparisons examine crash and rally contracts at similar distances and, separately, control for tail-price buckets.
 
-These controls address coarse differences in price levels. They cannot fully separate risk compensation from behavioural demand within each bucket.
-
 ### 3.6 Statistical inference
 
 Many strikes share one outcome. Macro premium regressions cluster by `event_id`, which combines release type and date. BTC regressions cluster by daily event, with week/month clustering as robustness.
-
-Confidence intervals use clustered regression standard errors. The implications of few clusters, rare outcomes and estimated labels are discussed in [Section 11](#11-risks--limitations).
 
 ---
 
@@ -183,7 +172,6 @@ flowchart LR
 
 - Datetimes are handled in UTC, with `America/New_York` used for announcement and settlement conventions.
 - Prices are in dollars per $1 payoff. Complementing a YES contract gives NO price `1 − p` and outcome `1 − y`.
-- Source extracts in `data/raw/` store selected fields as parquet/CSV.
 - Macro prices precede both trading close and official release. BTC quotes are strictly before the daily close.
 - Large ladder reversals are flagged and removed from the premium-test samples. The macro implied-mean calculation separately uses a cumulative minimum.
 - Quote-selection parameters and robustness variants are summarised in [Section 7](#7-empirical-specification).
@@ -244,8 +232,6 @@ The required CSV columns are `period`, `survey_median` and `actual`.
 
 `fetch_deribit.py` extracts BTC option trades with no more than 14 days to expiry, plus hourly perpetual and DVOL data. The probability calculation uses the first 08:00 UTC expiry after each Kalshi daily close.
 
-The source contracts have different settlement times and reference prices. The Deribit comparison therefore uses a model to adapt option information to the Kalshi horizon; it is not a comparison of identical traded instruments.
-
 ### 5.5 Sample coverage
 
 The table distinguishes source coverage from the samples retained at successive filtering stages.
@@ -285,38 +271,48 @@ Notebook §5b:
 5. Adds a pooled model after examining those comparisons. Surprises are standardised by type; pooled weights decay at λ = 0.97 per month. Model development uses stock-response performance, rather than Kalshi premium estimates.
 6. Estimates the label coefficients using strictly earlier release days, after a 20-release burn-in and with at least five past observations per included type. It saves `bad_market` and `bad_prob` to `macro_panel_labelled.parquet`.
 
-The estimated slope is strongly negative in 2022–23 and close to zero, often positive, later. This motivates a changing bad-state direction, while the near-zero periods make sign labels uncertain. Predictive performance is sensitive to sample composition: pooled R² is +3.3% for Bloomberg on its available sample, but −1.7% on the common sample versus +3.6% for Kalshi surprises.
+The estimated stock response is strongly negative in 2022–23 and close to zero, often positive, later. This changing direction motivates the market-based labels.
 
 ![Pooled stock-response beta and last published inflation](reports/figures/bad_state_beta.png)
 
 ### 6.3 Macro calibration and insurance premium
 
-Notebook §6 first compares YES prices with payout frequencies in buckets bounded by 0, 10, 25, 50, 75, 90 and 100¢. The overall YES pricing error is +1.7¢ (t = 0.97). Bucket-level confidence intervals contain the calibration diagonal, although their width leaves room for economically meaningful deviations.
+Notebook §6 first compares YES prices with payout frequencies in buckets bounded by 0, 10, 25, 50, 75, 90 and 100¢. The unconditional YES pricing error is +1.7¢ (t = 0.97), and each bucket's 95% confidence interval contains the calibration diagonal.
 
 The main insurance specification is
 
 $$
-p_{i,e}-y_{i,e}=\alpha_{\mathrm{bucket}(p)}+\gamma s_{i,e}+\varepsilon_{i,e},
-\qquad s=2\,\mathrm{bad\_market}-1.
+\begin{aligned}
+p_{i,e}-y_{i,e}&=\alpha_{\mathrm{bucket}(p_{i,e})}+\gamma s_{i,e}+\varepsilon_{i,e},\\
+s_{i,e}&=2B_{i,e}-1.
+\end{aligned}
 $$
 
-Here $s=+1$ when YES is labelled insurance and $s=-1$ when NO is. The signed coefficient $\gamma$ is half the fitted between-group difference in YES premiums within a price bucket. It represents the insurance component under the symmetric specification. The uncontrolled comparison instead directly averages `s × (p − y)`.
+Here $B_{i,e}$ is `bad_market`: $s_{i,e}=+1$ when YES is labelled insurance and $s_{i,e}=-1$ when NO is. The coefficient $\gamma$ is half the fitted difference in YES premiums between these groups within a price bucket, representing the insurance component under the symmetric specification. The uncontrolled comparison averages $s_{i,e}(p_{i,e}-y_{i,e})$.
 
 | Macro result | Estimate | Interpretation |
 |---|---|---|
-| Main insurance coefficient | +1.7¢; 95% CI −2.0 to +5.5¢ | Positive estimate, but zero and economically relevant small premia remain compatible with the interval |
+| Main insurance coefficient | +1.7¢; 95% CI −2.0 to +5.5¢ | Positive estimate; no statistically significant aggregate premium |
 | CPI component | +3.1¢; CI −1.8 to +7.9¢ | Positive and imprecise |
-| Fed component | −0.4¢; CI −1.1 to +0.4¢ | No positive premium detected; only 26 clusters |
-| Cheap YES labelled insurance | +3.2¢; only two winning release events | Exploratory tail pattern, not a confirmatory finding |
+| Fed component | −0.4¢; CI −1.1 to +0.4¢ | Estimate close to zero |
+| Cheap YES labelled insurance | +3.2¢; two winning release events | Exploratory tail evidence |
 | Horizon/filter/source variants | Main coefficient +1.1 to +2.2¢ | No statistically significant coefficient in the reported variants |
 
 The main test uses **OLS with price-bucket fixed effects**. Other specifications use the continuous label, confident labels, the fixed economic label, separate YES/NO insurance terms and expected-value tilt relative to outcomes or Bloomberg consensus. Liquidity checks tighten the spread or apply candle-based activity thresholds.
 
 ![Calibration and pricing errors split by insurance side](reports/figures/premium_by_insurance_side.png)
 
-### 6.4 BTC comparison and robustness
+### 6.4 Macro versus Bitcoin
 
-Notebook §§7–9 build the BTC panel and option benchmark. [Section 8](#8-bitcoin-analysis--future-research) describes the three BTC tests and their results, followed by robustness checks.
+The two samples differ in calibration, while reaching a similar conclusion on an additional insurance premium.
+
+| Dimension | Macro | Bitcoin |
+|---|---|---|
+| Prices versus outcomes | Prices are broadly calibrated across the reported buckets; each 95% interval contains the diagonal. | Both crash and rally tails are priced significantly above realised frequencies in the main 6h, 1–3 sd sample. |
+| Additional insurance component | The main stock-label coefficient is positive but statistically imprecise. | Price-bucket regressions do not detect a larger crash premium. |
+| Outcome coverage | 140 release events in the main insurance test. | About 810 daily outcomes per side in the main tail tests. |
+
+Macro prices therefore remain useful as forecasting inputs, while BTC tail prices show a common markup on rare events. The options comparison in [Section 8](#8-bitcoin-analysis--future-research) examines how much of that tail pricing is shared with derivatives markets.
 
 ---
 
@@ -357,31 +353,33 @@ Hourly quotes are selected using the filters and backward-join tolerance in [Sec
 1. Selects the next 08:00 UTC expiry after the Kalshi close, 10–11 hours later.
 2. Uses option trades in the preceding two hours, with IV between 5% and 300%.
 3. Takes median IV and log-moneyness by strike; requires at least five strikes within ±0.20 log-moneyness.
-4. Fits a quadratic `σ_D(m) = c0 + c1 m + c2 m²`.
+4. Fits the quadratic smile $\sigma_D(m)=c_0+c_1m+c_2m^2$.
 5. Applies an intraday variance factor `f`, estimated from past perpetual-return profiles. The main version is expanding, with at least 60 past observations per hourly profile; 180-day, full-sample and sensitivity cases are also reported.
 6. Maps the strike to the longer-maturity smile and computes a digital probability with its slope correction.
 
-The probability mapping is
+Let $m_K=\log(K/I_t)$, with strike $K$ and current index price $I_t$. Times $\tau_K$ and $\tau_D$ are measured in years to the Kalshi close and Deribit expiry; volatilities are annualised decimals. The horizon mapping is
 
 $$
-m_K=\log(K/I_t),\quad
-m_D=\frac{m_K}{f}\sqrt{\frac{\tau_D}{\tau_K}},\quad
-\sigma_K=f\,\sigma_D(m_D),
+m_D=\frac{m_K}{f}\sqrt{\frac{\tau_D}{\tau_K}},\qquad
+\sigma_K=f\,\sigma_D(m_D).
 $$
 
+For an above-strike YES contract, the digital probability is
+
 $$
-d_2=\frac{-m_K-\tfrac12\sigma_K^2\tau_K}{\sigma_K\sqrt{\tau_K}},
-\qquad
-p_D=\Phi(d_2)-\phi(d_2)\,\sigma_D'(m_D)\sqrt{\tau_D}.
+\begin{aligned}
+d_2&=\frac{-m_K-\tfrac12\sigma_K^2\tau_K}{\sigma_K\sqrt{\tau_K}},\\
+p_D^{\mathrm{YES}}&=\Phi(d_2)-\phi(d_2)\,\sigma_D'(m_D)\sqrt{\tau_D}.
+\end{aligned}
 $$
 
-$I_t$ is the index price from the latest option trade in the window. Probabilities are clipped to [0,1] and are unavailable if volatility is non-positive or the mapped strike lies more than 0.02 log-moneyness beyond the traded range.
+Here $\Phi$ and $\phi$ are the standard normal CDF and density, and $\sigma_D'(m_D)=c_1+2c_2m_D$ is the smile slope with respect to log-moneyness. The calculation uses zero drift and no discounting. $I_t$ comes from the latest option trade in the window. Probabilities are clipped to [0,1] and retained only when volatility is positive and the mapped strike is within 0.02 log-moneyness of the traded range.
 
-This assumes that smile shape can be transferred across maturities in standard-deviation units and that past realised intraday variance profiles inform the option horizon adjustment. The notebook checks these assumptions through maturity comparisons, per-expiry diagnostics and hour-of-day models. The fitted hour model uses a global quadratic in log maturity, short-maturity dummies and hour effects.
+The mapping transfers smile shape across maturities in standard-deviation units and adjusts for intraday variance. Maturity comparisons and hour-of-day diagnostics assess these assumptions.
 
 ### 8.2 Three BTC tests and findings
 
-Each threshold is turned into its tail event: NO for a strike below the current price (crash side), YES for a strike above it (rally side). Price, option probability and outcome are complemented together. NO is the complement of “above K”, so it includes equality at K.
+Each threshold is turned into its tail event: NO for a strike below the current price (crash side), YES for a strike above it (rally side). Price, option probability and outcome are complemented together; the resulting tail probabilities are denoted $p_D$ below. NO includes equality at $K$.
 
 The tail-distance measure uses adjusted at-the-money volatility over the actual Kalshi window. Observations with ladder flags are excluded. The main zone is 1–3 sd at the `6h` target.
 
@@ -403,13 +401,11 @@ Here $p_K$ is the Kalshi tail price, $p_D$ is the horizon-adjusted Deribit tail 
 
 A separate price-bucket regression, using all distances in the matched `6h` sample, estimates an additional crash coefficient of −0.58¢ for Kalshi (t = −0.60) and −0.31¢ for Deribit (t = −0.32).
 
-The figures support a common tail-pricing pattern rather than a detectable extra crash-insurance premium. They do not distinguish longshot demand from all forms of risk compensation.
-
 ![Kalshi and model-derived Deribit premiums on the same BTC tail observations](reports/figures/calibration_btc_kalshi_vs_deribit.png)
 
 ### 8.3 Method sensitivity and robustness
 
-The notebook's smile-maturity diagnostics produce an estimated probability-bias allowance of approximately **0.56¢**. This is `BOUND_C`, labelled “bias bound” in the code and committed plot. Gap tests compare estimates with both zero and that threshold. It is an estimated sensitivity allowance under the tested approximations, not a proven upper bound on all benchmark error.
+The maturity and hour-of-day diagnostics yield an estimated method-bias threshold of **0.56¢** (`BOUND_C`). Gap tests compare the estimates with both zero and this threshold.
 
 ![Kalshi midpoint minus model-derived Deribit probability](reports/figures/gap_kalshi_deribit.png)
 
@@ -425,7 +421,7 @@ The notebook's smile-maturity diagnostics produce an estimated probability-bias 
 | Multiple testing | Holm and BH corrections are applied to nine main tests; the six significant tests remain significant |
 | Serial dependence | Week/month clusters reduce the precision of the gap; weekly Holm results retain the same main rejection pattern |
 
-The nine-test family comprises the Kalshi premium, Deribit premium and cross-market gap, each for crash, rally and crash minus rally. Regime-specific variance estimates and bias corrections are additional retrospective checks: their tercile thresholds use the full sample, and bias estimates are treated as fixed in the displayed standard errors.
+The nine-test family comprises the Kalshi premium, Deribit premium and cross-market gap, each for crash, rally and crash minus rally.
 
 ### 8.4 Practical implications
 
@@ -523,8 +519,6 @@ Release-level state variables are stored in `data/interim/releases.parquet`.
 3. Open `notebooks/p1_data_cleaning.ipynb` and run all cells from a fresh kernel in order.
 4. The notebook writes the macro panels, release table and figures; regression and diagnostic tables are displayed in cells.
 
-Run the notebook top to bottom from a fresh kernel to preserve its sequential dependencies.
-
 Notebook §7c.0 reads cached Kalshi rule text from `kalshi_btc_missing_strike_rules.parquet`; if absent, that cell makes public API requests and saves the result. Include the cached file in the shared extraction for a fixed-data run.
 
 ### 10.2 Source extraction
@@ -546,31 +540,21 @@ uv run python scripts/fetch_deribit.py
 
 - Keep data, Bloomberg extracts and credentials out of version control; `data/` contents and `.env` are ignored.
 - Preserve the dataset version when comparing results, and separate data refreshes from code/documentation changes.
-- Pull current changes before editing and run `uv sync` when dependencies change.
 - Use feature branches and reviewable commits for collaborative work.
-- Add dependencies through `uv add` and commit `pyproject.toml` with `uv.lock`.
 - Keep documentation aligned with the analysis, actual file paths and dataset version.
 
 ---
 
 ## 11. Risks & limitations
 
-| Limitation | Consequence for interpretation |
+| Limitation | Scope of the evidence |
 |---|---|
-| Few independent macro events | Thousands of contract rows do not imply thousands of independent outcomes; some by-type intervals have few clusters |
-| Estimated bad-state labels | Near-zero stock-response slopes make the insurance direction uncertain; model development and label estimation add uncertainty |
-| Release-time labels on earlier prices | The 7d/30d exercises reuse labels formed before release, rather than at each quote timestamp |
-| Coarse activity timestamps | Daily macro candle volume cannot establish exact transaction-level freshness |
-| Selective quote coverage | Spread and activity filters remove many extreme strikes; 12h/24h BTC coverage differs from shorter horizons |
-| Rare tail realisations | A small number of extra outcomes can materially change price-minus-frequency estimates; beyond 3 sd is descriptive |
-| Different source instruments | Kalshi and Deribit have different expiries and reference prices; their comparison requires modelling |
-| Smile/maturity and intraday assumptions | Tail probabilities and cross-market gaps depend on how option information is transferred |
-| Estimated bias allowance | Threshold and corrected-gap tests treat estimated bias inputs as fixed; they do not capture every source of model uncertainty |
-| Serial dependence | Daily BTC clusters can overstate gap precision; week/month clustering is reported as robustness |
-| Trading frictions | Midpoints are not executable; bid/ask checks omit fees, depth, funding and position constraints |
-| Price-level controls | Coarse buckets reduce a confound without uniquely separating behavioural demand and risk compensation |
-
-Positive pricing errors and midpoint gaps alone do not establish a profitable strategy.
+| Few independent macro events | The main test contains 140 release events. Precision depends on the number of releases, rather than the number of contract rows, and is lower for individual release types. |
+| Regime-dependent insurance direction | Macro insurance labels use stock responses to news. Their direction varies with inflation, and periods with a stock-response slope near zero provide less separation between insurance and good-state payoffs. |
+| Rare BTC tail outcomes | Even with daily observations, far-tail payouts are infrequent. Conclusions focus on 1–3 sd; results beyond 3 sd are descriptive. |
+| Quote coverage | Spread and activity filters define the analysed sample. Coverage differs across horizons, so horizon comparisons also reflect sample composition. |
+| Different instruments and horizons | Kalshi and Deribit have different expiries and settlement references. Their comparison uses the smile and intraday-variance mapping, assessed through the sensitivity checks in Section 8. |
+| Trading interpretation | Bid/ask comparisons are reported before fees. They measure historical pricing differences rather than net strategy returns. |
 
 ---
 
