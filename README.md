@@ -6,7 +6,7 @@ Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
 We investigate whether Kalshi contracts paying in bad economic states carry an insurance premium beyond favourite–longshot bias. The analysis combines macroeconomic contracts with a comparison of Bitcoin tail contracts and probabilities derived from Deribit options.
 
-The analysis and reproduction workflow are in [notebooks/p1_data_cleaning.ipynb](notebooks/p1_data_cleaning.ipynb).
+The analysis and reproduction workflow are in [notebooks/p1_data_cleaning.ipynb](notebooks/p1_data_cleaning.ipynb). The notebook develops the following findings in detail, with economic interpretation, diagnostic checks and robustness analysis accompanying each stage of the empirical work.
 
 ### Setup
 
