@@ -129,7 +129,7 @@ if "--refetch-live" in sys.argv:
 
 # 1. list daily 17:00 events --------------------------------------------------
 ev = paged("/events", {"series_ticker": "KXBTCD", "limit": 200}, "events")
-ALL = "--all" in sys.argv   # python3 extract_kalshi_btc.py --all  -> every hourly event
+ALL = "--all" in sys.argv   # uv run python scripts/fetch_kalshi_btc.py --all -> every hourly event
 daily = sorted((e["event_ticker"] for e in ev if ALL or e["event_ticker"].endswith("17")), reverse=True)
 print(len(daily), "all hourly events" if ALL else "daily 17:00 events", flush=True)
 

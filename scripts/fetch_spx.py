@@ -1,9 +1,8 @@
 """
 S&P 500 daily open / close (Yahoo Finance chart endpoint, no key).
 
-FRED's SP500 series only keeps the last 12 months (licence), so the release-day reaction
-of stocks (notebook section 5b) needs another source. Closes match FRED exactly on the
-overlap (checked on 251 days).
+Daily open and close prices come from Yahoo Finance for the release-day stock reaction
+(notebook section 5b). Closing prices are cross-checked against FRED over the overlapping sample.
 
 Frozen extraction: the file is downloaded ONCE and shared on Drive, so every member works
 on the same numbers. Re-running stops if the file exists; use --force to download again

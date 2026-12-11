@@ -4,28 +4,30 @@ Final project, *Finance with Big Data* (Bocconi, 20598).
 
 Group: Cecilia Lo Cicero, Sara Pulidori, Alissa Sharuda, Nico Visentin.
 
-Contents of this repo:
-- `README.md`: this file (context, design, pipeline, workflows, plan)
-- `pipeline_outline.ipynb`: the skeleton we fill in, section by section (one section per pipeline stage)
-- `pipeline.py`: all shared code in one file: download helper, scoring and calibration functions, one function per pipeline stage. The notebook calls it.
-- `data/`: local data, not uploaded to GitHub
-- `pyproject.toml`, `uv.lock`, `.python-version`: the shared Python environment (managed with `uv`)
+We investigate whether Kalshi contracts paying in bad economic states carry an insurance premium beyond favourite–longshot bias. The analysis combines macroeconomic contracts with a comparison of Bitcoin tail contracts and probabilities derived from Deribit options.
 
-### Setup (everyone, once)
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Windows PowerShell:
+The main analysis and reproduction workflow are contained in [notebooks/p1_data_cleaning.ipynb](notebooks/p1_data_cleaning.ipynb). The results below summarise the macro and Bitcoin analyses.
+
+### Setup
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/). On Windows PowerShell:
+
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
-Close and reopen the terminal, then in the project folder:
+
+Close and reopen the terminal, then run these commands from the repository root:
+
 ```powershell
-uv sync                      # creates .venv with the exact versions in uv.lock
-uv run jupyter lab           # open pipeline_outline.ipynb
-uv run python pipeline.py --help
+uv sync
+uv run jupyter lab notebooks/p1_data_cleaning.ipynb
 ```
-- Add a package with `uv add <package>`, then commit **both** `pyproject.toml` and `uv.lock`. Do not `pip install` by hand.
-- After pulling someone else's change, run `uv sync`.
-- In VS Code, pick the kernel from the `.venv` folder.
-- Copy `.env.example` to `.env` and add your `FRED_API_KEY`. Kalshi public market data needs no key.
+
+- Use the repository's `.venv` kernel in Jupyter or VS Code. Python compatibility is specified in `pyproject.toml` (3.11–3.13); `uv.lock` pins the dependencies.
+- Obtain the source data through the team's private sharing channel and preserve the paths in [Section 9](#9-repository-structure). The dataset includes licensed Bloomberg extracts, which are excluded from GitHub.
+- For a new FRED extraction, create a local `.env` containing `FRED_API_KEY=your_key`.
+- Kalshi public market data, Deribit, the Fed calendar and the Yahoo chart extraction use no API key in the supplied scripts.
+- After dependency changes, commit both `pyproject.toml` and `uv.lock`. Run `uv sync` after pulling such changes.
 
 ---
 
@@ -36,64 +38,40 @@ uv run python pipeline.py --help
 3. [Research design & theory](#3-research-design--theory)
 4. [Pipeline](#4-pipeline)
 5. [Data sources](#5-data-sources)
-6. [Methodology, stage by stage](#6-methodology-stage-by-stage)
-7. [Live out-of-sample tests](#7-live-out-of-sample-tests)
-8. [Open pipeline decisions](#8-open-pipeline-decisions)
-9. [Extension & alternative directions](#9-extension--alternative-directions)
-10. [Repository structure](#10-repository-structure)
-11. [Workflows](#11-workflows)
-12. [Team, timeline & presentation](#12-team-timeline--presentation)
-13. [Risks & fallbacks](#13-risks--fallbacks)
-14. [Definition of done & deliverables](#14-definition-of-done--deliverables)
-15. [Working rules](#15-working-rules)
-16. [References](#16-references)
+6. [Methodology](#6-methodology)
+7. [Empirical specification](#7-empirical-specification)
+8. [Bitcoin analysis & future research](#8-bitcoin-analysis--future-research)
+9. [Repository structure](#9-repository-structure)
+10. [Workflows](#10-workflows)
+11. [Risks & limitations](#11-risks--limitations)
+12. [Research outputs](#12-research-outputs)
+13. [References](#13-references)
 
 ---
 
 ## 1. Project context
 
-**Question.** Do prediction markets price financial risk like financial markets do?
+A binary prediction-market contract pays $1 when an event occurs. Its price is often interpreted as a probability, although a contract that pays in a bad economic state may also provide insurance. Our empirical question is whether contracts paying in bad states are systematically more expensive than their realised frequencies suggest, after controlling for price-level patterns such as favourite–longshot bias.
 
-Kalshi and Polymarket let people bet on macro outcomes, such as whether the Fed will hike or whether CPI will come in above a given level. A contract that pays $1 if the event occurs is commonly read as a crowd-sourced probability. These markets now draw attention from the media, professional traders and central banks. In financial markets, though, prices are not pure probabilities. When an event hurts investors (a rate hike that makes stocks fall), people pay extra for assets that pay off in that case, because those assets work like insurance. So "bad-event" assets end up priced above the true chance of the event.
+The analysis has two parts:
 
-We ask whether the same happens in prediction markets: **are contracts on bad economic outcomes (Fed hikes, high inflation) priced above how often those outcomes actually occur?**
+1. **Macro:** Kalshi contracts on FOMC decisions and rate levels, CPI, unemployment, payrolls and GDP. We build market-based bad-state labels from stock responses to macro surprises, then test for an insurance-side premium.
+2. **Bitcoin:** daily Kalshi threshold contracts compared with realised tail frequencies and probabilities derived from Deribit option trades, adjusted to the Kalshi horizon.
 
-We compare Kalshi prices with realised FOMC decisions and CPI releases from 2022 to 2026, controlling for betting biases such as the favourite–longshot effect. We also test whether the premium grows with risk, and whether prediction-market expectations move together with rates markets.
+The available macro history extends from 2021 into 2026, with different start dates across series. The BTC extraction begins in March 2024; 2026 is a partial year in the analysis sample. Usable observations depend on the quote, outcome and model-coverage filters.
 
-**Starting point.** Diercks, Katz & Wright (2026), "Kalshi and the Rise of Macro Markets" (Federal Reserve, FEDS 2026-010). They find Kalshi forecasts are accurate. They note that prices are risk-neutral and may overstate the chance of bad outcomes, and they give suggestive evidence, but they do not formally test it (see Section 2).
-
-**Contribution.** A direct test of that overpricing, following the method Piazzesi & Swanson (2008) applied to interest-rate futures, plus a machine-learning model that measures **how large** the overpricing is and **when** it appears.
-
-**Extension.** Compare Polymarket's Bitcoin price contracts with option-implied probabilities (subject to data availability, Gate 1). Alternatives are in Section 9.
-
-**Live tests.** Extend the sample to the 10 Nov 2026 CPI release (October CPI), the 9 Dec FOMC decision and the 10 Dec CPI release (Section 7).
-
-**Practical meaning.** Can prediction-market prices be trusted at face value, or must we adjust for risk, as for any other financial asset?
-
-### Hypotheses (written before looking at results)
-
-| # | Hypothesis | Test (Section 6) |
-|---|------------|------------------|
-| **H1** | The average premium (price − outcome) is **positive for bad-state contracts** and about zero for good-state contracts. | Reliability tables, logit calibration regression, premium regressions |
-| **H2** | Part of any premium is a **favourite–longshot bias**, not risk aversion. We check whether the bias differs **across bad and good states**, not only across price levels. The bad-state premium survives longshot controls. | Price-bin fixed effects, tail-symmetry test, non-financial placebo markets |
-| **H3** | The premium **grows with risk**. It is larger (a) when the contract's payoff covaries more negatively with stocks, (b) when volatility/uncertainty is high, (c) **far from resolution and for tail outcomes**, and (d) it **shrinks as resolution approaches**. | Interaction regressions, horizon profile, Piazzesi–Swanson predictive regressions |
-| **H4** | Kalshi-implied rate expectations **co-move with rates markets**, and their premium resembles that of fed funds futures. | Daily co-movement regressions, CPI-day event study, premium comparison |
-| **H5** (ML) | A model that adds risk variables to the raw price predicts outcomes better out of sample, and shows *when* the premium appears. | Leave-one-event-out ML calibration, SHAP, change-point detection |
-| **HX** (extension) | Polymarket BTC price contracts are priced like option-implied (risk-neutral) probabilities rather than like realised frequencies. | Polymarket vs. option-implied probabilities at matched strikes and expiries |
-
-**Null (efficient, risk-neutral crowd):** E[price − payoff] = 0 for every contract, in every price bin, regardless of state.
+**Main findings.** The macro insurance coefficient is positive but statistically imprecise: +1.7¢ per $1 contract, with a reported 95% interval of −2.0 to +5.5¢. BTC tail contracts are priced above realised frequencies on both crash and rally sides, without a detectable additional crash premium. At 2–3 standard deviations from the current BTC price, Kalshi midpoints also exceed the model-derived Deribit probabilities across the tested horizons and intraday variance adjustments. The bid/ask and liquidity comparisons show how these pricing differences translate into practical implications.
 
 ---
 
 ## 2. Positioning vs. the literature
 
-- **Diercks, Katz & Wright (2026), FEDS 2026-010 / NBER WP 34702.** Kalshi forecasts are accurate. Fed-meeting mode/median matches or beats fed funds futures, and headline CPI beats the Bloomberg consensus. They state explicitly that prices are *risk-neutral (Q), not physical (P), and may be distorted by risk premia*. They also report **suggestive** evidence: (i) a probability-integral-transform (PIT) check shows "some evidence of risk premia overstating the odds of higher inflation and higher unemployment"; (ii) Kalshi puts much more weight than the SPF on stagflation outcomes. They do **not** explicitly discuss the favourite–longshot bias, and they use last-trade prices with no formal liquidity filter.
-  - ⚠️ **Framing note for the presentation:** don't claim DKW "never tested it". Say they give **suggestive, distribution-level evidence** and that we provide a **formal, contract-level test**: longshot controls, a covariance-with-risk test, time variation, and an ML measure of size and timing.
-- **Piazzesi & Swanson (2008), JME.** Fed funds futures are biased forecasts. Their excess returns are predictable by business-cycle variables (countercyclical risk premia), so futures-implied rates must be risk-adjusted. **We apply the same design to Kalshi.**
-- **Bürgi, Deng & Whelan (2025/26), "Makers and Takers: The Economics of the Kalshi Prediction Market".** Covers 300k+ Kalshi contracts. They find a clear **favourite–longshot bias**: cheap contracts win much less often than their price implies, and the pattern is stronger for takers than makers. **This is the main confound for our project.** A bad-state tail is usually also a longshot.
-- Background: Wolfers & Zitzewitz (2006) on reading prediction-market prices as probabilities; Snowberg & Wolfers (2010) on the longshot bias as misperception vs. risk-love; Kitsul & Wright (2013) on option-implied inflation densities and pricing kernels; Jackwerth (2000) on the pricing-kernel puzzle.
+- **Diercks, Katz & Wright (2026), “Kalshi and the Rise of Macro Markets”.** The starting point is their evidence on macro forecasting and their discussion of risk-neutral probabilities and possible risk premia. Our analysis focuses on contract-level pricing errors, insurance-side labels and price-level controls.
+- **Piazzesi & Swanson (2008).** Their analysis of time-varying premia in fed funds futures motivates our distinction between market-implied expectations and physical probabilities.
+- **Bürgi, Deng & Whelan (2025/26), “Makers and Takers”.** Favourite–longshot bias is a central competing explanation: a bad-state contract is often also cheap. Our comparisons control for price levels and compare the two tail directions.
+- **Background:** Wolfers & Zitzewitz on interpreting prediction-market prices; Snowberg & Wolfers on longshot bias; Kitsul & Wright and Jackwerth on option-implied distributions and pricing kernels.
 
-**Our contribution in one line:** a direct test of whether macro prediction markets embed a *systematic-risk* premium as distinct from a *behavioural* longshot bias. We use the futures risk-premium design of Piazzesi–Swanson plus an ML measure of its size and timing.
+**Contribution.** We distinguish common tail overpricing from an additional premium associated with insurance payoffs. The analysis combines contract-level tests using stock-based classifications of macro states with BTC crash–rally comparisons and an options-market benchmark.
 
 ---
 
@@ -101,543 +79,530 @@ We compare Kalshi prices with realised FOMC decisions and CPI releases from 2022
 
 ### 3.1 Core quantity
 
-For a binary contract with price *p* ∈ [0,1], observed at horizon *h* before resolution, and outcome *y* ∈ {0,1}:
-
-> **premium = p − y**, averaged over contracts (the excess return to a buyer is −premium = y − p)
-
-If prices are unbiased probabilities, the average premium is zero: in each price bin, realised frequency ≈ price. If bad-state contracts carry an insurance-style premium, their average premium is positive, and larger than for good-state contracts.
-
-### 3.2 Why insurance implies a positive premium
-
-With a stochastic discount factor $m$ (ignoring the small interest Kalshi pays on balances), a contract paying $1 if event $A$ occurs has price
+For a binary contract with price `p` and outcome `y`:
 
 $$
-p = \frac{\mathbb{E}^P[m \cdot \mathbf{1}_A]}{\mathbb{E}^P[m]} = \pi + \frac{\mathrm{Cov}^P(m, \mathbf{1}_A)}{\mathbb{E}^P[m]}, \qquad \pi \equiv \Pr^P(A)
+\mathrm{premium}=p-y.
 $$
 
-- If $A$ is a **bad state** (marginal utility high, $\mathrm{Cov}(m, \mathbf{1}_A) > 0$), then $p > \pi$: the contract is **insurance**, and $\mathbb{E}[p - \mathbf{1}_A] > 0$.
-- With the market return as SDF proxy ($m \approx a - b R_m$): $p - \pi \approx -\tfrac{b}{\mathbb{E}[m]}\mathrm{Cov}(R_m, \mathbf{1}_A)$. **The premium should scale with how negatively the event correlates with stocks** (H3a).
+A positive average means the contract cost more than its realised payout frequency. The buyer's realised payoff less purchase price is `y − p`, before fees, funding and other costs. A sample average of `p − y` is a pricing-error measure; interpreting it as a systematic-risk premium requires further evidence.
 
-### 3.3 What counts as a "bad" outcome
+### 3.2 Hypotheses
 
-We report two definitions, plus a variant:
-1. **Ex ante (main):** Fed hike (hawkish decision); CPI above a threshold.
-   - *Variant, relative to expectations:* a contract is bad if its payoff state is above the pre-event Kalshi median (rate or CPI). This matters in the 2024–25 cutting cycle, when "no cut" was the hawkish outcome.
-2. **Market-based (robustness):** an outcome that coincides with falling equities, e.g. the S&P 500 return on the release day conditional on the outcome. Noisy with few events, so it is used as a robustness check, and also to **validate** that definition 1 really picks bad states (Stage 5).
-
-### 3.4 Separating risk premium from longshot bias (H2)
-
-| Pattern | Longshot bias predicts | Risk premium predicts |
+| Hypothesis | Prediction | How we test it |
 |---|---|---|
-| Cheap **hawkish/hot** tail | overpriced | overpriced |
-| Cheap **dovish/cool** tail (same price) | overpriced | **fairly priced or underpriced** |
-| Cheap contract on **weather/sports** (no systematic risk) | overpriced | fairly priced |
-| Premium varies with VIX / stock–event beta | no | **yes** |
+| **H1 — Bad-state overpricing** | Cheap contracts paying in bad states have a positive average premium. This is consistent with both insurance demand and longshot bias, so it is not sufficient to distinguish them. | Compare prices with realised payout frequencies for bad-state contracts. |
+| **H2 — Insurance beyond longshot bias** | At comparable prices, contracts paying in bad states have a larger premium than contracts paying in good states. The insurance explanation predicts that good-state contracts are relatively fairly priced or underpriced; longshot bias alone predicts overpricing of cheap contracts on both sides. | Macro premium regressions with price-bucket controls and comparisons between cheap contracts with different insurance directions. |
+| **H3 — Bitcoin crash asymmetry** | At comparable prices, Bitcoin crash-tail contracts have a larger premium than rally-tail contracts. Similar premiums on both sides would instead indicate common tail overpricing, without identifying an additional crash-insurance premium. | Compare crash and rally premiums, including regressions with tail-price-bucket controls. |
+| **H Ext. — Variation with risk and horizon** | An insurance premium is larger when volatility is higher and when more time remains before resolution. | Compare premiums across volatility regimes and observation horizons. These comparisons provide supporting evidence, since liquidity, sample composition and longshot demand may also vary. |
 
-The **tail-symmetry test** (same market, same price level, opposite tails) and the **non-financial placebo** (same platform, same price level, zero systematic risk) are our cleanest identification tools.
+**Options benchmark.** Deribit supplies the risk-neutral benchmark used to assess how much BTC tail pricing is shared with the option market. The construction is described in [Section 8](#8-bitcoin-analysis--future-research).
 
-### 3.5 Honest limit
+**Interpretation.** Evidence for an insurance premium requires an asymmetry associated with bad-state payoffs, beyond the overpricing common to cheap contracts. Failure to detect that asymmetry does not establish that the premium is exactly zero.
 
-There will be **tens of independent events, not thousands** (about 38 FOMC meetings and 56 CPI releases). The simple regression is the headline result and the ML model describes the pattern. We report **event-block bootstrap** confidence intervals and cluster everything by event.
+
+### 3.3 Why insurance can imply a positive premium
+
+For a payoff indicator $1_A$, a stochastic discount factor $m$ and a price normalised by the risk-free discount factor:
+
+$$
+p=\frac{\mathbb{E}^P[m1_A]}{\mathbb{E}^P[m]}
+=\Pr^P(A)+\frac{\mathrm{Cov}^P(m,1_A)}{\mathbb{E}^P[m]}.
+$$
+
+If the contract pays when marginal utility is high, its price can exceed the physical probability. With market returns as a proxy for economic conditions, insurance payoffs should be associated with weaker stocks. This motivates our stock-response labels; the fitted surprise-response slope is not itself a direct estimate of each contract's payoff covariance.
+
+### 3.4 What counts as a “bad” outcome
+
+The macro panel contains three constructions:
+
+1. **Fixed economic label, `bad_exante`:** higher rates, inflation and unemployment are labelled bad; stronger payrolls and GDP are labelled good. Fed decision bins distinguish hikes, cuts and a neutral hold.
+2. **Relative-to-median variant, `bad_relmedian`:** an auxiliary panel label constructed from each usable threshold ladder's implied median and fixed economic direction.
+3. **Market-based label, `bad_market` (main test):** the direction of the YES payoff is combined with a pooled estimate of the S&P response to hawkish news. The stock-response coefficients use releases strictly before the release day being labelled. This pooled rule also applies to directional Fed contracts; hold bins have no direction.
+
+The label model is
+
+$$
+R_e=a+b h_e+c\,h_e z_e+\varepsilon_e,\qquad
+\beta_e=b+c z_e,
+$$
+
+where $h_e$ is the headline surprise scaled by its type's past standard deviation and $z_e$ is the last published CPI y/y reading. Higher CPI, payrolls, GDP and rates are oriented as hawkish; higher unemployment is dovish.
+
+The notebook also derives `bad_prob` from the fitted slope and its standard error. It summarises uncertainty about the sign under the normal approximation used in the code.
+
+**Timing distinction:** these labels are determined before the release, rather than separately at every earlier quote time. The 7d/30d robustness exercises reuse the release-day label.
+
+### 3.5 Separating insurance premia from price-level effects
+
+Macro regressions include YES-price-bucket effects and a signed insurance indicator. BTC comparisons examine crash and rally contracts at similar distances and, separately, control for tail-price buckets.
+
+These controls address coarse differences in price levels. They cannot fully separate risk compensation from behavioural demand within each bucket.
+
+### 3.6 Statistical inference
+
+Many strikes share one outcome. Macro premium regressions cluster by `event_id`, which combines release type and date. BTC regressions cluster by daily event, with week/month clustering as robustness.
+
+Confidence intervals use clustered regression standard errors. The implications of few clusters, rare outcomes and estimated labels are discussed in [Section 11](#11-risks--limitations).
 
 ---
 
 ## 4. Pipeline
 
-Each stage is **one function in `pipeline.py`** and **one section in `pipeline_outline.ipynb`**.
+Download scripts supply the source extracts; the analysis notebook carries out the following steps. Notebook references identify its own section numbering.
 
-| # | Stage | Output | Owner |
-|---|---|---|---|
-| 0 | Setup and config | environment, shared constants (dates, horizons, filters, seeds) | P1 |
-| 1 | Event calendar (FOMC statement 14:00 ET, CPI 08:30 ET; flag irregular events such as CPI disrupted by the Oct–Nov 2025 shutdown; regime labels) | events table | P2 |
-| 2 | Kalshi ingestion: series (incl. legacy tickers), events, markets, candles, trades; live + historical endpoints | raw + clean tables | P1 |
-| 3 | Polymarket ingestion: Fed/CPI and Bitcoin markets, price history, trades | raw + clean tables | P4 |
-| 4 | Macro, rates & market data: FRED/ALFRED, S&P 500, VIX, MOVE, Cleveland nowcast, Bloomberg if available, BTC options | raw + clean tables | P3 (BTC options: P4) |
-| 5 | Outcomes and bad-state labels: first-release CPI, Fed target range, Kalshi `result`, equity reaction (validation), badness betas | outcomes, labels | P2 |
-| 6 | Harmonise: one schema, UTC timestamps, YES-equivalent prices, ladder markets turned into distributions, implied moments | contracts, prices | P1 |
-| 7 | Panel: one row per contract × horizon (60d, 30d, 14d, 7d, 1d, 1h before resolution) | analysis panel | P1 |
-| 8 | Core test: premium by bad/good, horizon and price bin; logit calibration regression; longshot controls (bins, symmetry, placebo) | tables, figures | P2 |
-| 9 | Premium & risk: risk interactions, Piazzesi–Swanson regressions, rates co-movement | tables, figures | P3 |
-| 10 | ML: size and timing of overpricing | mispricing estimates, importance plots, change points | P4 |
-| 11 | Extension: Polymarket Bitcoin vs option-implied probabilities | comparison | P4 |
-| 12 | Live tests: Nov 10 CPI (from candles), Dec 9 FOMC, Dec 10 CPI | live-test table/slide | P1 (capture) / P4 (scoring) |
-| 13 | Robustness, figures, slides | final deck, report | all |
+| Step | Content | Location |
+|---|---|---|
+| **1** Source extraction | Kalshi contracts/candles, FRED/ALFRED, S&P, Fed calendar and Deribit data; Bloomberg inputs | `scripts/` and source CSVs |
+| **2** Macro calendar and panel | Release matching, strikes, prices, ladder checks and implied moments | Notebook §§2–5 |
+| **3** Bad-state labels | Settlement checks, surprises and pooled stock-response estimates | Notebook §5b |
+| **4** Macro premium tests | Calibration, insurance regressions, tail comparison and robustness | Notebook §6 |
+| **5** BTC panel | Daily contracts, quote selection and data-quality checks | Notebook §7 |
+| **6** Option benchmark | Smile estimation, horizon adjustment and sensitivity diagnostics | Notebook §8 |
+| **7** BTC premium tests | Realised frequencies, option comparison and robustness | Notebook §9 |
+| **8** Research outputs | Regression tables, diagnostic tables and figures | Notebook and `reports/figures/` |
 
 ```mermaid
 flowchart LR
-    subgraph Ingest
-        K[Kalshi API<br/>live + historical]
-        P[Polymarket APIs<br/>Gamma / CLOB / Data]
-        F[FRED / ALFRED]
-        M[S&P 500, VIX, MOVE]
-        C[Cleveland Fed nowcast]
-        O[BTC options<br/>e.g. Deribit]
-    end
-    subgraph Build
-        R[(data/raw<br/>as received)]
-        E[1 Event calendar]
-        L[5 Outcomes &<br/>bad labels]
-        H[6 Harmonise &<br/>implied distributions]
-        PN[(7 Panel:<br/>contract × horizon)]
-    end
-    subgraph Analyse
-        A1[8 Core test +<br/>longshot controls]
-        A2[9 Premium & risk,<br/>PS regs, rates]
-        A3[10 ML: size & timing]
-        A4[11 BTC vs options]
-    end
-    subgraph Deliver
-        LT[12 Live tests]
-        D[13 Figures, slides,<br/>report]
-    end
-    K & P & F & M & C & O --> R --> E --> L --> H --> PN
-    PN --> A1 --> A2 --> A3 --> D
-    PN --> A4 --> D
-    A3 --> LT --> D
+    K[Kalshi macro candles] --> MC[Calendar and macro cleaning]
+    F[FRED / ALFRED and Fed calendar] --> MC
+    MC --> MP[Macro panel]
+    MP --> L[Surprises and pooled labels]
+    B[Bloomberg consensus] --> L
+    S[S&P daily returns] --> L
+    L --> MT[Macro premium tests]
+    KB[Kalshi BTC candles] --> BP[Daily BTC panel]
+    D[Deribit options, perpetual and DVOL] --> Q[Horizon-adjusted probabilities]
+    BP --> Q
+    Q --> BT[BTC tail tests and robustness]
+    MT --> R[Tables and figures]
+    BT --> R
 ```
 
 ### Conventions
-- Timestamps in **UTC**; event times defined in ET and converted. Watch the DST change: US clocks changed on 1 Nov 2026, so 08:30 ET = 14:30 Rome and 14:00 ET = 20:00 Rome for the remaining 2026 events.
-- Prices are probabilities in [0,1]; a NO trade at price q is stored as a YES trade at 1 − q.
-- **Raw API responses are saved as received and never edited** (cached on disk; never re-download what is already in `data/raw`).
-- **No look-ahead:** each price is observed strictly before the resolution it predicts. CPI outcomes use the **first-release** value, not the revised one. Rolling quantities (badness betas, ML features) use past data only.
-- Ladder markets ("CPI above k" for several k): enforce that probabilities decrease in k before differencing into bucket probabilities.
-- **Stale prices:** ignore a contract whose last trade is older than a set window (baseline 24h; test 6h and 72h). As a second filter, drop observations with a bid–ask spread > 10¢.
+
+- Datetimes are handled in UTC, with `America/New_York` used for announcement and settlement conventions.
+- Prices are in dollars per $1 payoff. Complementing a YES contract gives NO price `1 − p` and outcome `1 − y`.
+- Source extracts in `data/raw/` store selected fields as parquet/CSV.
+- Macro prices precede both trading close and official release. BTC quotes are strictly before the daily close.
+- Large ladder reversals are flagged and removed from the premium-test samples. The macro implied-mean calculation separately uses a cumulative minimum.
+- Quote-selection parameters and robustness variants are summarised in [Section 7](#7-empirical-specification).
 
 ---
 
 ## 5. Data sources
 
-All API details come from public documentation. The Kalshi endpoints below are documented but **not yet smoke-tested by us**. **First task (17–22 Nov), a smoke test:** download one Kalshi CPI market, one Polymarket Fed market and one FRED series, and check where Bitcoin option history can come from.
-
 ### 5.1 Overview
 
-| Data | Source | Cost | Status |
-|---|---|---|---|
-| Fed/CPI contracts, prices, trades | Kalshi public API | Free | ⚠️ endpoints documented (5.2); verify history depth, legacy tickers, rate limits |
-| Fed/CPI/Bitcoin contracts | Polymarket APIs (Gamma, CLOB, Data) | Free | ⚠️ verify; fine-grained history for resolved markets may be short; possible geoblocking |
-| Weather/sports contracts (placebo) | Kalshi public API | Free | ⚠️ verify series tickers |
-| First-release CPI, Fed target range, yields, S&P 500, VIX, business-cycle series | FRED / ALFRED | Free (API key) | OK |
-| MOVE index | Yahoo Finance `^MOVE` | Free | ⚠️ verify |
-| CPI nowcast benchmark | Cleveland Fed | Free | ⚠️ bulk download unclear |
-| Economist consensus, fed funds futures-implied probabilities | Bloomberg | Paid | Check whether Bocconi gives access |
-| Bitcoin options (extension) | e.g. Deribit public API | Free | ⚠️ historical option chains may not be available |
-| Uncertainty indices | policyuncertainty.com | Free | OK |
-
-### 5.2 Kalshi (core)
-
-- **API base:** `https://api.elections.kalshi.com/trade-api/v2` (public market-data GETs need no key; see the [docs](https://docs.kalshi.com)).
-- **Live vs. historical tiers.** Kalshi partitions old settled markets, candlesticks, and trades into separate historical endpoints. Call `GET /historical/cutoff` first, then:
-  - `GET /series/{series_ticker}`, `GET /events?series_ticker=...&with_nested_markets=true`: metadata (never partitioned)
-  - `GET /markets` / `GET /historical/markets`: market list, strikes, `result`, settlement time
-  - `GET /series/{s}/markets/{t}/candlesticks` / `GET /historical/markets/{t}/candlesticks`: OHLC of yes-bid, yes-ask, and trade price, plus volume and open interest (`period_interval` = 1, 60, or 1440 min)
-  - `GET /historical/trades`: trade-level data, including **taker side** (needed for the maker/taker extension)
-- **Series to pull** (verify exact tickers via `/series`; older contracts use **legacy tickers without the `KX` prefix**, so build a mapping table):
-
-| Concept | Series (current) | Contract structure | Use |
-|---|---|---|---|
-| Fed decision | `KXFEDDECISION` | Mutually exclusive bins: cut >25, cut 25, hold, hike 25, hike >25 | **Primary FOMC test** (from ~May 2023) |
-| Fed target rate | `KXFED` | Cumulative "upper bound above X%" strikes | FOMC 2022–23 coverage; implied expected rate |
-| CPI MoM | `KXCPI` | Cumulative "above X%" strikes, 0.1 pp grid | **Primary CPI test** (from 2021) |
-| CPI YoY / Core | `KXCPIYOY`, core equivalents | Cumulative strikes | Robustness |
-| Placebo (no systematic risk) | e.g. `KXHIGHNY` (NYC daily high temperature), other weather series | Cumulative strikes/bins | Longshot-bias benchmark |
-| Optional | Recession, unemployment, payrolls, GDP | Various | Alternatives (Section 9) |
-
-- **Outcome variable:** use each market's Kalshi `result` field. It is the payoff by construction, so the settlement source can't be mismatched. Cross-check against BLS first releases (ALFRED) and Fed statements.
-- **Known data gap:** the **October 2025 CPI was never published** because of the federal shutdown. Check how those Kalshi markets settled and **exclude them**.
-
-### 5.3 Macro, rates & financial series
-
-| Variable | Source | Series / ticker | Role |
-|---|---|---|---|
-| Fed target range | FRED | `DFEDTARU`, `DFEDTARL` | Realised FOMC outcome |
-| EFFR, SOFR | FRED | `EFFR`, `SOFR` | Rates co-movement |
-| 2y, 3m Treasury | FRED | `DGS2`, `DGS3MO`, `DTB4WK` | Rates co-movement (free substitute for futures) |
-| Fed funds futures | Bloomberg (if Bocconi has access): `FF1`–`FF6 Comdty`, `WIRP` | – | Futures-implied path; PS-style premium comparison |
-| CPI (real-time vintages) | ALFRED / BLS release text | `CPIAUCSL`, `CPILFESL` | First-release values (Kalshi settles on the initial release) |
-| CPI nowcast (P-measure benchmark) | Cleveland Fed Inflation Nowcasting | daily MoM/YoY | Physical-probability benchmark; CPI surprise |
-| Consensus | Bloomberg (if available) | ECO survey medians | CPI surprise (alternative) |
-| Stocks | FRED `SP500` / Yahoo `^GSPC` | daily | Bad-state validation, betas |
-| Volatility | FRED `VIXCLS`; Yahoo `^MOVE` | daily | Risk-state variables |
-| Business cycle (PS 2008) | FRED | `PAYEMS` (growth), `CFNAI`, `T10Y3M`, `BAA10Y`, `NFCI` | Predictive regressions |
-| Uncertainty | policyuncertainty.com | EPU / monetary-policy EPU | Risk-state variable |
-
-### 5.4 Polymarket & Bitcoin options (extension)
-- **Polymarket:** Gamma API (market metadata), CLOB `prices-history` (price series), Data API (trades). Pull Fed-decision and CPI markets (cross-platform check) and **BTC price-threshold markets** ("BTC above $X on date D").
-- **Bitcoin options:** e.g. Deribit public API. Current chains are free. Historical chains for expired options may not be. If they aren't available, run a **forward snapshot panel**: the scheduled workflow (Section 11.3) records Polymarket BTC prices and the Deribit chain together from now until December.
-
-### 5.5 Sample size, roughly
-- FOMC: about **38 meetings** from Jan 2022 to Oct 2026, × 4–6 bins/strikes, × 6 horizons. `KXFEDDECISION` starts ~May 2023; use `KXFED` for 2022–23.
-- CPI: about **56 releases** (minus Oct 2025), × ~8–12 strikes, × 6 horizons.
-- **Effective independent observations = number of events, not rows.** Cluster and bootstrap at the event level.
-
----
-
-## 6. Methodology, stage by stage
-
-### Stage 1 — Event calendar
-Build the events table with every FOMC decision (14:00 ET) and CPI release (08:30 ET) from 2022 to 2026. Include the realised outcome, the Kalshi event ticker(s), irregular-event flags, and a regime label: hiking 2022–23 / holding / cutting 2024–25 / hiking again from Sep 2026 (the Fed raised to 3.75–4.00% on 16 Sep 2026 and held on 28 Oct with two dissents in favour of a hike).
-
-### Stage 6 — Prices → probabilities
-- **Price measure (default):** daily close of the bid–ask **midpoint**, with last trade as a fallback. Robustness: last trade (DKW's choice) and volume-weighted price. Apply the stale-price and spread filters from the Conventions.
-- **Cumulative strikes → bins:** $q(\text{bin}_j) = p(\text{above } K_j) - p(\text{above } K_{j+1})$, after enforcing monotonicity (mode-outward rule as in DKW, or isotonic regression).
-- **Normalise** mutually exclusive bins so they sum to 1, and record the raw sum (overround) as a variable.
-- **Implied moments:** $\mathbb{E}^Q[\text{rate}_e]$, $\mathbb{E}^Q[\text{CPI}_e]$, variance, skew, and tail mass above/below the median.
-
-### Stage 5 — Bad-state labels and validation
-- Apply the definitions in Section 3.3.
-- **Validation (crucial, since it is the "insurance" premise):** regress the S&P 500 return on the announcement day on the surprise (realised minus Kalshi median). Expect negative coefficients for hawkish and hot surprises. In 2026, the S&P 500 fell on several Fed decision days. Estimate this **by regime** and on a **rolling** basis: the stock–inflation-surprise correlation is not constant, and that time variation is itself a test of H3.
-- **Contract "badness beta":** $\beta_i^{bad} = \mathrm{Cov}(R_m, \mathbf{1}_{A_i}) / \mathrm{Var}(R_m)$ on resolution days, estimated on **past events only**.
-
-### Stage 8 — Core test (H1–H2)
-1. **Reliability tables / diagrams:** mean price vs. realised frequency by price bin (0–5¢, 5–10¢, …, 95–100¢), split by bad, good, and placebo contracts. Add Brier score and log loss by state.
-2. **Logit calibration regression (headline):**
-
-$$
-\mathrm{logit}\Pr(y_{i,e,h}=1) = a + b\,\mathrm{logit}(p_{i,e,h}) + c\,\text{Bad}_i + d\,\text{Bad}_i \times \mathrm{logit}(p_{i,e,h})
-$$
-
-   Perfect calibration means $a=0, b=1, c=d=0$. Overpriced bad states show up as $c < 0$ (and/or $d \neq 0$). Standard errors are clustered by event, with event-block bootstrap CIs.
-3. **Premium regression with longshot controls:**
-
-$$
-\text{premium}_{i,e,h} = p_{i,e,h} - y_{i,e} = \alpha + \beta\,\text{Bad}_i + \sum_k \gamma_k \mathbf{1}[p \in \text{bin}_k] + \delta' X_{e,h} + \varepsilon_{i,e,h}
-$$
-
-   Price-bin fixed effects absorb the longshot curve, so **β > 0 is the bad-state premium at a given price level**.
-4. **Tail-symmetry test:** restrict to tails (p < 30¢) and compare hawkish vs. dovish tails, and hot vs. cool tails, at the same price.
-5. **Placebo diff-in-diff:** pool macro and weather contracts and interact Bad × Macro. The weather longshot curve is the "pure behavioural" benchmark.
-6. Report the premium **gross and net** of fees (taker fee ≈ $\lceil 0.07 \cdot P(1-P) \rceil$ per contract; check the current schedule) and half-spread.
-
-### Stage 9 — Premium & risk, rates co-movement (H3–H4)
-- **Risk interactions:**
-
-$$
-\text{premium}_{i,e,h} = \alpha + \beta_1 \text{Bad}_i + \beta_2\,\text{Bad}_i \times Z_{t-h} + f(p) + \varepsilon
-$$
-
-  with $Z$ ∈ {VIX, MOVE, rolling stock–surprise beta, $\beta_i^{bad}$, horizon $h$, tail indicator, regime dummies}. **Horizon profile:** the premium at 60d / 30d / 14d / 7d / 1d / 1h. H3 predicts it shrinks toward resolution.
-- **Piazzesi–Swanson analogue** (event level):
-
-$$
-\underbrace{\mathbb{E}^Q_{t-h}[\text{rate}_e] - \text{rate}_e}_{rx_{e,h}} = a + b' z_{t-h} + u_{e,h}
-$$
-
-  with $z$ = payroll growth, CFNAI, term spread, credit spread, VIX, NFCI. Do the same for CPI. Questions: (i) is $a \neq 0$ (an average premium)? (ii) does $z$ predict $rx$ (a time-varying premium)? (iii) does the premium grow with $h$?
-- **Rates co-movement:** regress daily $\Delta \mathbb{E}^Q_{Kalshi}[\text{rate}_{next}]$ on $\Delta$DGS2, $\Delta$SOFR and $\Delta$ futures-implied rate (if Bloomberg is available), with rolling correlations. **CPI-day event study:** how much does the Kalshi FOMC hike probability move per 0.1 pp CPI surprise, compared with the 2y yield? If futures data are available, compare the PS-style futures premium with the Kalshi premium over the same meetings.
-
-### Stage 10 — ML: size and timing (H5)
-1. **Model:** gradient boosting (LightGBM/XGBoost, **monotone constraint on price**) of the outcome given price and covariates: time to resolution, volume, spread, open interest, event type, bad label, tail indicator, $\beta^{bad}$, VIX, MOVE, overround, regime. Baselines: the raw price, and a logistic regression with price splines.
-2. **Validation:** **leave-one-event-out or rolling-origin cross-validation, never random splits.** Rows from the same event must never appear in both train and test. Metric: out-of-sample Brier and log loss vs. raw price. *If adding the risk features improves on the price-only model, prices are not sufficient statistics and risk adjustment is needed.*
-3. **Estimated mispricing** = price − predicted probability. Plot it over calendar time, horizon, VIX and state.
-4. **Interpretation:** SHAP values / importance plots, especially the Bad × VIX and Bad × horizon interactions.
-5. **"When does it appear?"** Run change-point detection (`ruptures` PELT / Bai–Perron) on the monthly average bad-state mispricing, and look at the horizon profile.
-6. With tens of events, ML **describes** the pattern; the simple regression is the headline. Keep models small and regularised.
-
-### Stage 11 — Extension: Polymarket BTC vs. options (HX)
-- Pair each Polymarket "BTC above $K on date D" contract with the option-implied probability at the same strike and expiry. Digital ≈ −∂C/∂K (Breeden–Litzenberger), approximated by a tight call spread or by N(d₂) from a smoothed implied-volatility smile.
-- Option prices are **risk-neutral by construction**. If Polymarket prices match them, PM traders price risk like option markets. With realised outcomes, compare both against realised frequencies (premium = p − y for each).
-- Match timestamps carefully (BTC trades 24/7), and settle on the same reference price/time as the Polymarket rules.
-
----
-
-## 7. Live out-of-sample tests
-
-| Date (ET) | Rome time | Event | What we do |
-|---|---|---|---|
-| **Tue 10 Nov 2026, 08:30** | 14:30 | October 2026 CPI | Not captured live (no snapshot was running). Score it from historical candlesticks at T-1d and T-1h as an **illustration only**: no orderbook depth, and not pre-registered. Report raw vs. risk-adjusted distribution and the outcome. |
-| **Mon–Tue 7–8 Dec** | – | **Our presentation** | Present a *pre-registered* risk-adjusted probability for Dec 9, before the outcome is known. |
-| **Wed 9 Dec 2026, 14:00** | 20:00 | FOMC (with projections) | A hike is live (see Stage 1). Score raw vs. adjusted. |
-| **Thu 10 Dec 2026, 08:30** | 14:30 | November 2026 CPI | Second CPI live point. Add to the final submission on 11 Dec. |
-
-Procedure:
-1. **Freeze the model at the analysis freeze (Wed 2 Dec)**: git tag `v-analysis-freeze`, with the spec written in `docs/preregistration.md`. No re-fitting after that date.
-2. A scheduled GitHub Action (Section 11.3) snapshots orderbooks and prices for the live events, because historical candlesticks do not keep full orderbook depth.
-3. Report the raw Kalshi probability, the risk-adjusted probability, the realised outcome, and the Brier/log loss of each. **One event proves nothing statistically.** Present it as an illustration, not as evidence.
-
----
-
-## 8. Open pipeline decisions
-
-Settle these at **Gate 1 (Mon 23 Nov)**; settle the "bad" definitions at **Gate 2 (Thu 26 Nov)**. Log every choice in `docs/decisions.md`.
-
-| Decision | Options | Recommended default |
+| Data | Source | Role |
 |---|---|---|
-| Price measure | last trade / mid / VWAP | **Mid**, with last trade as a robustness check |
-| Horizons | 60d, 30d, 14d, 7d, 1d, 1h | Main: **7d**; others in the horizon profile |
-| FOMC contract type | `KXFEDDECISION` bins / `KXFED` cumulative | Decision bins from 2023; `KXFED` for 2022–23 |
-| Bad-state definition | ex ante / relative to median / market-based | **Ex ante (main)**; relative-to-median variant; market-based as robustness and validation |
-| Stale/liquidity filter | last trade 6h / 24h / 72h; spread cap | **24h** and spread ≤ 10¢; 6h/72h as robustness |
-| Longshot control | price bins / splines / placebo / symmetry | **All** (main: bins; identification: symmetry + placebo) |
-| Rates benchmark | Bloomberg futures / FRED 2y & SOFR | Check Bloomberg access **this week**; FRED fallback |
-| CPI surprise baseline | Kalshi median / Cleveland nowcast / Bloomberg | Kalshi median; Cleveland as robustness |
-| Extension | BTC vs options / alternatives in Section 9 | **BTC vs options** if Gate 1 passes; otherwise I + B or C |
-| Scope | FOMC + CPI only / + labour, GDP, recession | **FOMC + CPI** |
+| Macro contracts and daily candles | Kalshi | Main macro panel and settlement outcomes |
+| BTC contracts and hourly candles | Kalshi, `KXBTCD` and legacy `BTCD` | Daily 17:00 ET events selected for analysis |
+| First releases and release dates | ALFRED/FRED | Macro outcomes and calendar matching |
+| Rates and macro state series | FRED | Includes 2y yield, policy rate, VIX and inflation inputs to labels |
+| Survey medians and actual prints | Bloomberg | Main macro surprise benchmark |
+| S&P daily open/close | Yahoo Finance | Stock responses; FRED closing series used as a cross-check |
+| BTC option trades | Deribit history API | Fitted implied-volatility smiles |
+| BTC perpetual hourly OHLC and DVOL | Deribit | Price proxy, intraday variance profile and volatility regimes |
+
+### 5.2 Kalshi
+
+The scripts query public live and historical market-data endpoints. They extract contract metadata and candle bid/ask closes, last price, volume and open interest.
+
+| Family | Series | Role |
+|---|---|---|
+| Fed rate / decision | `KXFED`, `KXFEDDECISION` | Threshold ladders and directional decision bins |
+| CPI | `KXCPI`, `KXCPICORE`, `KXCPIYOY`, `KXCPICOREYOY` | Headline/core, m/m and y/y contracts |
+| Labour | `KXPAYROLLS`, `KXU3` | Payrolls and unemployment |
+| GDP | `KXGDP` | Advance GDP growth |
+| BTC | `KXBTCD`, legacy `BTCD` | Threshold contracts; analysis restricted to daily 17:00 ET closes |
+
+Calendar and outcome checks matter because market close is not always the announcement time. The notebook flags early closes, trading after release and shutdown-related disruption. October 2025 CPI contracts are excluded explicitly. November 2025 CPI m/m also lacks a published m/m value; no macro surprise is assigned where the published value is missing.
+
+### 5.3 Macro, rates and market data
+
+`fetch_fred.py` saves latest-vintage series and an ALFRED first-release table. Monthly changes are queried using the release-day vintage. CPI y/y is constructed from NSA indexes and assigned the corresponding publication date.
+
+The notebook matches monthly observations by reference period, GDP by release day and Fed decisions to the target upper bound after the meeting. It checks published outcomes against Kalshi settlements and Bloomberg actual prints.
+
+Bloomberg files are read from `data/raw/bloomberg/`:
+
+| File | Series | Conversion |
+|---|---|---|
+| `bbg_cpi_chng.csv` | Headline CPI m/m | Percentage points |
+| `bbg_cpupxchg.csv` | Core CPI m/m | Percentage points |
+| `bbg_usurtot.csv` | Unemployment | Percentage points |
+| `bbg_nfp_tch.csv` | Payroll change | Thousands multiplied by 1,000 |
+| `bbg_gdp_advance.csv` | Advance GDP growth | Percentage points |
+| `bbg_fdtr.csv` | Fed target rate | Percentage points |
+
+The required CSV columns are `period`, `survey_median` and `actual`.
+
+`fetch_spx.py` supplies daily S&P open and close values. The response used for labels is the close-to-close log return covering the release day. Daily state variables are taken as of the preceding day; the last CPI reading is dated by publication.
+
+### 5.4 Bitcoin options
+
+`fetch_deribit.py` extracts BTC option trades with no more than 14 days to expiry, plus hourly perpetual and DVOL data. The probability calculation uses the first 08:00 UTC expiry after each Kalshi daily close.
+
+The source contracts have different settlement times and reference prices. The Deribit comparison therefore uses a model to adapt option information to the Kalshi horizon; it is not a comparison of identical traded instruments.
+
+### 5.5 Sample coverage
+
+The table distinguishes source coverage from the samples retained at successive filtering stages.
+
+| Sample | Coverage |
+|---|---|
+| Macro release table | 171 event identifiers; four CPI series share a CPI event, and labour series share a JOBS event |
+| Macro labels | A beta for 140 events, starting 8 July 2022 after burn-in |
+| Main macro insurance test | 1,608 observations across 140 event identifiers at `1d` |
+| Settled daily BTC metadata | 44,385 contracts across 894 days |
+| Usable BTC quotes at `6h` | 14,487 quotes across 885 days |
+| Matched BTC quotes, all three analysed horizons | 35,624 quotes across 866 days before removing ladder flags |
+| Deribit option extraction | Approximately 7.9 million trades |
 
 ---
 
-## 9. Extension & alternative directions
+## 6. Methodology
 
-**Planned extension:** Polymarket Bitcoin contracts vs. option-implied probabilities (Stage 11). If historical option chains are unavailable at Gate 1, use a forward snapshot panel (shorter sample, labelled descriptive) or switch to an alternative below.
+### 6.1 Calendar, cleaning and macro panel
 
-| ID | Idea | What it adds | Effort | Payoff |
-|---|---|---|---|---|
-| **X** | *Planned:* **Polymarket BTC vs. options** | Direct comparison of PM prices with risk-neutral probabilities from a mature derivatives market | Medium–High (data risk) | High |
-| **B** | **Kalshi pricing kernel.** Physical density from the Cleveland Fed nowcast (with an error model) vs. Kalshi's Q-density. The ratio $m(x) = q(x)/p(x)$ across CPI bins should **increase in inflation** if hot prints are bad states. | Visual of "risk-neutral vs. physical"; links to the pricing-kernel puzzle | Medium | **High** |
-| **C** | **Kalshi vs. Polymarket** on the same Fed decisions. Different clienteles (US-regulated/fees vs. crypto-native). If both overprice hawkish outcomes equally, that points to risk; if only one does, to clientele or microstructure. | Separates risk from platform effects | Medium | Medium–High |
-| **D** | **Maker vs. taker premium on bad-state contracts** (trade-level `taker_side`). Do the better-informed makers *sell* insurance and earn the premium? | Mechanism; ties to Bürgi et al. | Medium | Medium |
-| **E** | **Hedging-demand flows:** do volume and open interest in bad-state contracts rise when VIX rises or after equity drawdowns? | Direct evidence of insurance demand | Low | Medium |
-| **F** | **Recession contract as the purest insurance asset.** Compare with the SPF probability of decline and with yield-curve probit probabilities. | The cleanest "bad state" | Low–Medium | Medium |
-| **G** | **Extend to unemployment and payrolls.** DKW flag overstated odds of higher unemployment. | More events and power | Medium | Medium |
-| **H** | **Price discovery:** do Kalshi FOMC probabilities lead or lag the 2y yield and futures (Granger tests; intraday on CPI days)? | Ties to "central banks watch these" | Medium | Medium |
-| **I** | **Regime comparison:** 2022–23 hiking vs. 2024–25 cutting vs. 2026 re-hiking. Does the "bad" tail flip, and does the premium follow it? | A natural experiment for H3 | Low | **High** |
+Notebook §§2–5 convert strikes and volumes, recover strikes from tickers where necessary, exclude never-traded contracts and the specified unpublished CPI event, and remove crossed quotes.
 
-**Suggested scope:** core + I (nearly free) + X. If X fails Gate 1, do B or C instead.
+Release times are set to 08:30 ET for CPI/labour/GDP and 14:00 ET for scheduled FOMC decisions. ALFRED and the Fed calendar provide the dates; the notebook retains both trading close and release timestamps.
+
+For each contract and target horizon, the code selects the last usable daily candle at or before the target, subject to the tolerance in [Section 7](#7-empirical-specification). Thus `1d` denotes a target, rather than an exact 24-hour observation; `hours_before` records actual timing. Trade age is measured from the end of the last positive-volume daily candle, not an individual transaction timestamp.
+
+Ladder checks compare adjacent available strikes and flag reversals exceeding `max(spread, 0.02)`. Fed decision-bin sums and calendar coverage are inspected. The base panel is saved to `data/processed/macro_panel.parquet`.
+
+### 6.2 Surprises and bad-state labels
+
+Notebook §5b:
+
+1. Computes Kalshi ladder means from the `1d` sample, using a cumulative minimum and endpoint assumptions. Ladders with fewer than three usable strikes have no mean, except `KXFED`.
+2. Matches first-release outcomes and Bloomberg consensus. Bloomberg is the main surprise source; Kalshi expected values supply the robustness source.
+3. Constructs stock responses and state variables.
+4. Compares type-specific models: headline surprise alone (0), an additional same-release surprise (A), and interactions with the 2y yield (B), last CPI inflation (C) or policy rate (D). Type-specific weighting uses λ = 0.97 per release, with a sensitivity grid.
+5. Adds a pooled model after examining those comparisons. Surprises are standardised by type; pooled weights decay at λ = 0.97 per month. Model development uses stock-response performance, rather than Kalshi premium estimates.
+6. Estimates the label coefficients using strictly earlier release days, after a 20-release burn-in and with at least five past observations per included type. It saves `bad_market` and `bad_prob` to `macro_panel_labelled.parquet`.
+
+The estimated slope is strongly negative in 2022–23 and close to zero, often positive, later. This motivates a changing bad-state direction, while the near-zero periods make sign labels uncertain. Predictive performance is sensitive to sample composition: pooled R² is +3.3% for Bloomberg on its available sample, but −1.7% on the common sample versus +3.6% for Kalshi surprises.
+
+![Pooled stock-response beta and last published inflation](reports/figures/bad_state_beta.png)
+
+### 6.3 Macro calibration and insurance premium
+
+Notebook §6 first compares YES prices with payout frequencies in buckets bounded by 0, 10, 25, 50, 75, 90 and 100¢. The overall YES pricing error is +1.7¢ (t = 0.97). Bucket-level confidence intervals contain the calibration diagonal, although their width leaves room for economically meaningful deviations.
+
+The main insurance specification is
+
+$$
+p_{i,e}-y_{i,e}=\alpha_{\mathrm{bucket}(p)}+\gamma s_{i,e}+\varepsilon_{i,e},
+\qquad s=2\,\mathrm{bad\_market}-1.
+$$
+
+Here $s=+1$ when YES is labelled insurance and $s=-1$ when NO is. The signed coefficient $\gamma$ is half the fitted between-group difference in YES premiums within a price bucket. It represents the insurance component under the symmetric specification. The uncontrolled comparison instead directly averages `s × (p − y)`.
+
+| Macro result | Estimate | Interpretation |
+|---|---|---|
+| Main insurance coefficient | +1.7¢; 95% CI −2.0 to +5.5¢ | Positive estimate, but zero and economically relevant small premia remain compatible with the interval |
+| CPI component | +3.1¢; CI −1.8 to +7.9¢ | Positive and imprecise |
+| Fed component | −0.4¢; CI −1.1 to +0.4¢ | No positive premium detected; only 26 clusters |
+| Cheap YES labelled insurance | +3.2¢; only two winning release events | Exploratory tail pattern, not a confirmatory finding |
+| Horizon/filter/source variants | Main coefficient +1.1 to +2.2¢ | No statistically significant coefficient in the reported variants |
+
+The main test uses **OLS with price-bucket fixed effects**. Other specifications use the continuous label, confident labels, the fixed economic label, separate YES/NO insurance terms and expected-value tilt relative to outcomes or Bloomberg consensus. Liquidity checks tighten the spread or apply candle-based activity thresholds.
+
+![Calibration and pricing errors split by insurance side](reports/figures/premium_by_insurance_side.png)
+
+### 6.4 BTC comparison and robustness
+
+Notebook §§7–9 build the BTC panel and option benchmark. [Section 8](#8-bitcoin-analysis--future-research) describes the three BTC tests and their results, followed by robustness checks.
 
 ---
 
-## 10. Repository structure
+## 7. Empirical specification
 
-### Current layout (single-file pipeline)
+The table summarises the main specification and sensitivity checks.
 
-```
-finance-big-data-project/
+| Parameter | Specification |
+|---|---|
+| Venue | Kalshi for macro and BTC; Deribit for the BTC option benchmark |
+| Macro scope | FOMC rate/decision, headline/core CPI, unemployment, payrolls and GDP |
+| Main macro horizon | `1d` target; `7d` and `30d` robustness |
+| BTC scope and horizon | Daily 17:00 ET events; `6h` main, `1h`/`12h` robustness; `24h` built but omitted from premium tests |
+| Prices | Two-sided bid/ask midpoint |
+| Main quote filter | Bid > 0, ask < 1, spread ≤ 10¢ and cumulative volume > 0; BTC also requires ask > bid |
+| Quote tolerance | Last usable candle at or before target; up to 3 days earlier for macro, 3 hours for BTC |
+| Activity and spread checks | Macro: spread ≤ 5¢ and candle-based trade-age thresholds of 6h/24h/72h; main sample uses prior activity without a fixed trade-age cutoff |
+| Main bad-state label | Pooled stock-response label; fixed economic label as robustness |
+| Surprise source | Bloomberg survey median; Kalshi ladder mean as robustness |
+| Main macro estimator | OLS premium regression with YES-price-bucket effects and a signed insurance indicator |
+| Inference | Macro `event_id` clusters; BTC daily clusters, plus weekly/monthly robustness |
+| BTC option method | Quadratic IV smile, slope-adjusted digital, maturity mapping and intraday variance factor |
+| Main BTC tails | 1–3 sd; 2–3 sd also checked without quotes at the sample's 1.5¢ midpoint floor |
+| Fees | Not deducted in reported estimates; BTC bid/ask comparisons are before fees |
+
+---
+
+## 8. Bitcoin analysis & future research
+
+### 8.1 Kalshi BTC versus Deribit
+
+**Kalshi panel (notebook §7).** Daily 17:00 ET threshold contracts are selected from the larger extraction. Unsettled contracts are removed. Missing strike metadata are repaired from tickers only after checking Kalshi rule text. The daily subset has 24 such repairs; the rule-text check covers 341 contracts across the wider extraction.
+
+Hourly quotes are selected using the filters and backward-join tolerance in [Section 7](#7-empirical-specification). Actual quote-to-close time enters the option calculation.
+
+**Deribit benchmark (notebook §8).** For each quote time, the code:
+
+1. Selects the next 08:00 UTC expiry after the Kalshi close, 10–11 hours later.
+2. Uses option trades in the preceding two hours, with IV between 5% and 300%.
+3. Takes median IV and log-moneyness by strike; requires at least five strikes within ±0.20 log-moneyness.
+4. Fits a quadratic `σ_D(m) = c0 + c1 m + c2 m²`.
+5. Applies an intraday variance factor `f`, estimated from past perpetual-return profiles. The main version is expanding, with at least 60 past observations per hourly profile; 180-day, full-sample and sensitivity cases are also reported.
+6. Maps the strike to the longer-maturity smile and computes a digital probability with its slope correction.
+
+The probability mapping is
+
+$$
+m_K=\log(K/I_t),\quad
+m_D=\frac{m_K}{f}\sqrt{\frac{\tau_D}{\tau_K}},\quad
+\sigma_K=f\,\sigma_D(m_D),
+$$
+
+$$
+d_2=\frac{-m_K-\tfrac12\sigma_K^2\tau_K}{\sigma_K\sqrt{\tau_K}},
+\qquad
+p_D=\Phi(d_2)-\phi(d_2)\,\sigma_D'(m_D)\sqrt{\tau_D}.
+$$
+
+$I_t$ is the index price from the latest option trade in the window. Probabilities are clipped to [0,1] and are unavailable if volatility is non-positive or the mapped strike lies more than 0.02 log-moneyness beyond the traded range.
+
+This assumes that smile shape can be transferred across maturities in standard-deviation units and that past realised intraday variance profiles inform the option horizon adjustment. The notebook checks these assumptions through maturity comparisons, per-expiry diagnostics and hour-of-day models. The fitted hour model uses a global quadratic in log maturity, short-maturity dummies and hour effects.
+
+### 8.2 Three BTC tests and findings
+
+Each threshold is turned into its tail event: NO for a strike below the current price (crash side), YES for a strike above it (rally side). Price, option probability and outcome are complemented together. NO is the complement of “above K”, so it includes equality at K.
+
+The tail-distance measure uses adjusted at-the-money volatility over the actual Kalshi window. Observations with ladder flags are excluded. The main zone is 1–3 sd at the `6h` target.
+
+The three tests separate Kalshi's pricing error into the option benchmark's pricing error and the gap between the two markets:
+
+$$
+\underbrace{p_K-y}_{\text{Kalshi pricing premium}}
+=\underbrace{p_D-y}_{\text{option-benchmark premium}}
++\underbrace{p_K-p_D}_{\text{cross-market gap}}.
+$$
+
+Here $p_K$ is the Kalshi tail price, $p_D$ is the horizon-adjusted Deribit tail probability and $y$ is the same tail outcome. Tests 1 and 2 compare each market with realised outcomes; test 3 compares the two markets directly.
+
+| Test | Crash | Rally | Reading |
+|---|---|---|---|
+| **1. Kalshi price − realised outcome**, 1–3 sd | +2.51¢, t = 5.71 | +3.01¢, t = 6.97 | Both tails priced above their frequencies; crash minus rally −0.50¢, t = −0.80 |
+| **2. Deribit probability − same outcome**, 1–3 sd | +2.00¢, t = 4.58 | +1.92¢, t = 4.48 | Similar overpricing under the fitted option benchmark; no additional crash premium detected |
+| **3. Kalshi midpoint − Deribit probability**, 2–3 sd | +1.31¢ | +1.62¢ | Positive model-dependent gap on both sides, larger on the rally side |
+
+A separate price-bucket regression, using all distances in the matched `6h` sample, estimates an additional crash coefficient of −0.58¢ for Kalshi (t = −0.60) and −0.31¢ for Deribit (t = −0.32).
+
+The figures support a common tail-pricing pattern rather than a detectable extra crash-insurance premium. They do not distinguish longshot demand from all forms of risk compensation.
+
+![Kalshi and model-derived Deribit premiums on the same BTC tail observations](reports/figures/calibration_btc_kalshi_vs_deribit.png)
+
+### 8.3 Method sensitivity and robustness
+
+The notebook's smile-maturity diagnostics produce an estimated probability-bias allowance of approximately **0.56¢**. This is `BOUND_C`, labelled “bias bound” in the code and committed plot. Gap tests compare estimates with both zero and that threshold. It is an estimated sensitivity allowance under the tested approximations, not a proven upper bound on all benchmark error.
+
+![Kalshi midpoint minus model-derived Deribit probability](reports/figures/gap_kalshi_deribit.png)
+
+| Check | Finding |
+|---|---|
+| Intraday `f` variants | The 2–3 sd gap remains positive across tested cases; the broader 1–3 sd comparison is more sensitive |
+| DVOL regimes | The raw gap increases on volatile days; after regime-specific `f` and estimated cell-bias adjustments, the remaining increase is not statistically significant |
+| Price floor | Removing 1.5¢ midpoint-floor quotes does not remove the 2–3 sd gap |
+| Horizons | Both tails show positive pricing errors at 1h and 6h; 12h is weaker and has different coverage |
+| Executable bid/ask | At the bid, Kalshi price minus realised frequency remains positive in the reported groups, before fees; the cross-market gap is not above the sensitivity threshold |
+| Years | Spreads and the midpoint gap shrink from 2024 to partial-year 2026; pricing errors against outcomes do not show the same decline |
+| Smile extrapolation | Restricting readings to the traded strike range leaves the 2–3 sd gaps close to the main estimates |
+| Multiple testing | Holm and BH corrections are applied to nine main tests; the six significant tests remain significant |
+| Serial dependence | Week/month clusters reduce the precision of the gap; weekly Holm results retain the same main rejection pattern |
+
+The nine-test family comprises the Kalshi premium, Deribit premium and cross-market gap, each for crash, rally and crash minus rally. Regime-specific variance estimates and bias corrections are additional retrospective checks: their tercile thresholds use the full sample, and bias estimates are treated as fixed in the displayed standard errors.
+
+### 8.4 Practical implications
+
+**For policymakers.** The macro tests do not identify a systematic insurance adjustment to apply to Fed or CPI prices. The results support using these prices as forecasting inputs.
+
+**For readers of BTC tail prices.** In the main 6h, 1–3 sd sample, an average midpoint of about 5.6¢ corresponds to realised payout frequencies of 2.6–3.1%. The average gap of roughly 2–3¢ matters when reporting rare-event prices as probabilities.
+
+**For market development.** Median spreads fall from 4¢ in 2024 to 1¢ in partial-year 2026, while the 1–3 sd gap with Deribit narrows by about 0.45¢ on each side. Kalshi moves closer to options-market pricing as liquidity improves.
+
+**For traders.** In the same 6h, 1–3 sd sample, the reported premium is about 1.0–1.5¢ at the bid and 4.0–4.5¢ at the ask, before fees. Crossing the spread substantially reduces the seller's premium, and the midpoint gap with Deribit does not translate into a comparable gap at the bid.
+
+### 8.5 Future research
+
+Weather-market placebo tests, comparisons across prediction-market platforms and maker/taker distinctions could help separate risk compensation from behavioural and microstructure effects. The repository includes `fetch_kalshi_weather.py` for extracting the placebo data.
+
+Rates-market comparisons and predictive forecast-error regressions could examine time-varying premia, while a physical-density benchmark based on nowcasts could support a pricing-kernel analysis. Machine-learning calibration could assess whether risk variables improve probability forecasts. Prospective data collection would also allow live out-of-sample evaluation.
+
+---
+
+## 9. Repository structure
+
+### Repository layout
+
+```text
+prediction-markets-risk-premium/
 ├── README.md
-├── pipeline_outline.ipynb      # skeleton, one section per stage (0–13)
-├── pipeline.py                 # shared code: download helper, scoring/calibration,
-│                               # one function per stage; CLI: uv run python pipeline.py --help
-├── pyproject.toml              # dependencies (uv)
-├── uv.lock                     # exact versions, commit together with pyproject.toml
-├── .python-version
-├── .env.example                # FRED_API_KEY=...
-├── .gitignore                  # data/ contents, .env, .venv
-├── data/                       # git-ignored
-│   ├── raw/{kalshi,polymarket,fred,market,cleveland,options}/   # as received, never edited
-│   ├── interim/                # cleaned per-source tables
-│   ├── processed/              # events.parquet, panel.parquet
-│   └── live/                   # snapshots from the scheduled workflow
-├── docs/
-│   ├── data_notes/             # one note per dataset: source, coverage, known problems (owner + reviewer)
-│   ├── decisions.md            # dated log of pipeline choices
-│   └── preregistration.md      # live-test spec, frozen 2 Dec
-├── reports/
-│   ├── figures/
-│   ├── tables/
-│   └── slides/
-├── tests/                      # small checks on fixtures (optional but recommended)
-│   └── samples/                # tiny committed fixtures
-└── .github/workflows/
-    ├── ci.yml
-    └── live_snapshot.yml
+├── pyproject.toml
+├── uv.lock
+├── .gitignore
+├── data/
+│   └── .gitkeep                   # data contents intentionally excluded
+├── notebooks/
+│   └── p1_data_cleaning.ipynb     # working cleaning and analysis notebook
+├── scripts/
+│   ├── fetch_kalshi_macro.py
+│   ├── fetch_kalshi_btc.py
+│   ├── fetch_kalshi_weather.py
+│   ├── fetch_deribit.py
+│   ├── fetch_fred.py
+│   ├── fetch_fomc_calendar.py
+│   └── fetch_spx.py
+└── reports/
+    └── figures/                  # eight committed PNG figures
 ```
 
-**Suggested `pipeline.py` layout** (mirrors Section 4):
-`get_json()` / `cache_raw()` (download helper with backoff) · `brier()`, `log_loss()`, `reliability_table()`, `ladder_to_bins()` (scoring/calibration) · `stage_01_calendar()`, `stage_02_kalshi()`, …, `stage_13_figures()` · a `main()` with subcommands such as `fetch`, `panel`, `analysis`, `figures`, `snapshot`, `all`.
+### Local data layout
 
-**If `pipeline.py` grows too large** (roughly > 1,000 lines), split it into a package without changing the stage functions: `src/pmrisk/{io,build,analysis,viz}/`. Do this only if needed.
-
-### Processed panel schema (`data/processed/panel.parquet`)
-
-| column | type | description |
-|---|---|---|
-| `event_id` | str | e.g. `FOMC_2026-12-09`, `CPI_2026-11-10` |
-| `event_type` | cat | FOMC / CPI / PLACEBO / BTC |
-| `source` | cat | kalshi / polymarket |
-| `market_ticker` | str | market identifier |
-| `strike_or_bin` | float/str | strike level or bin label |
-| `horizon` | cat | 60d / 30d / 14d / 7d / 1d / 1h |
-| `obs_ts_utc` | timestamp | price observation time |
-| `price_mid`, `price_last`, `bid`, `ask`, `spread` | float | YES-equivalent, in [0,1] |
-| `last_trade_age_h` | float | for the stale-price filter |
-| `volume_5d`, `open_interest` | float | liquidity |
-| `q_bin` | float | normalised implied bin probability |
-| `bad_exante`, `bad_relmedian`, `bad_market` | bool | the bad-state definitions |
-| `tail` | cat | lower / centre / upper |
-| `beta_bad_rolling` | float | ex-ante badness beta |
-| `outcome` | {0,1} | from Kalshi `result` / Polymarket resolution |
-| `premium`, `premium_net` | float | p − y (gross / net of fees + ½ spread) |
-| `vix`, `move`, `epu`, `regime`, … | | state variables, dated ≤ `obs_ts_utc` |
-
----
-
-## 11. Workflows
-
-### 11.1 Git conventions
-- `main` is protected. **One branch per person** (or per feature, e.g. `p1/kalshi-historical`), with a **pull request into `main` and one review before merge**.
-- One GitHub Issue per task; Project board with columns *Backlog → In progress → Review → Done*.
-- Commit messages: `feat:`, `fix:`, `data:`, `docs:`, `refactor:`.
-- **Never commit data or secrets.** Share processed parquet files through a shared Drive folder if needed. Commit only tiny fixtures in `tests/samples/`.
-- Tags: `v-data-freeze` (29 Nov), `v-analysis-freeze` (2 Dec, also the live-test freeze), `v-presentation` (7 Dec), `v-final` (11 Dec).
-
-### 11.2 CI — `.github/workflows/ci.yml`
-
-```yaml
-name: ci
-on: [push, pull_request]
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-      - run: uv run ruff check pipeline.py tests
-      - run: uv run python pipeline.py --help
-      - run: uv run pytest -q
+```text
+data/
+├── raw/
+│   ├── kalshi/{macro,btc,weather}/
+│   ├── fred/
+│   ├── fed/
+│   ├── market/
+│   ├── bloomberg/
+│   └── options/
+├── interim/
+│   └── releases.parquet
+└── processed/
+    ├── macro_panel.parquet
+    └── macro_panel_labelled.parquet
 ```
-Add `ruff` and `pytest` as dev dependencies (`uv add --dev ruff pytest`). Useful tests: bins sum to 1, the ladder CDF is monotone, NO→YES conversion, and no feature dated after `obs_ts_utc`.
 
-### 11.3 Live data capture — `.github/workflows/live_snapshot.yml`
-Snapshots Kalshi orderbooks/prices for the live events (Section 7). It also records Polymarket BTC markets and the Deribit option chain as the forward panel for the extension if historical chains are unavailable.
+The notebook saves the macro panels and release table to the paths above. BTC analysis objects (`bp`, `q`, `pn` and test subsets) are retained in memory during execution.
 
-```yaml
-name: live-snapshot
-on:
-  schedule:
-    - cron: "*/30 * * * *"      # every 30 min (UTC; GitHub may delay runs)
-  workflow_dispatch:
-jobs:
-  snap:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-      - run: uv run python pipeline.py snapshot --out data/live/
-      - uses: actions/upload-artifact@v4
-        with: { name: live-${{ github.run_id }}, path: data/live/ }
+### Saved macro panel schema
+
+The unit is one market contract × horizon. The base file contains:
+
+| Fields | Meaning |
+|---|---|
+| `event_id`, `event_type` | Type/date identifier; FOMC, CPI, JOBS or GDP |
+| `source`, `series`, `event_ticker`, `market_ticker`, `title` | Venue and contract metadata |
+| `strike_or_bin`, `strike`, `strike_type` | Threshold or Fed decision-bin code |
+| `horizon` | `30d`, `7d` or `1d` target |
+| `obs_ts_utc`, `release_ts_utc`, `close_ts_utc`, `hours_before` | Actual observation, official release and trading close |
+| `price_mid`, `price_last`, `bid`, `ask`, `spread` | YES-equivalent prices |
+| `last_trade_age_h`, `volume`, `open_interest` | Candle-based activity and liquidity |
+| `outcome`, `premium` | Settlement result and `price_mid − outcome` |
+| `bad_exante`, `bad_relmedian`, `implied_median`, `tail` | Economic/relative labels and ladder summaries |
+| `flag`, `release_delayed`, `trades_after_release` | Quality and timing flags |
+
+`macro_panel_labelled.parquet` adds `yes_dir`, `beta_pool`, `beta_se`, `bad_market` and `bad_prob`. The base file is preserved.
+
+Release-level state variables are stored in `data/interim/releases.parquet`.
+
+---
+
+## 10. Workflows
+
+### 10.1 Reproduce the analysis with the shared data
+
+1. Run `uv sync` from the repository root.
+2. Place the team's frozen source files in the local paths above.
+3. Open `notebooks/p1_data_cleaning.ipynb` and run all cells from a fresh kernel in order.
+4. The notebook writes the macro panels, release table and figures; regression and diagnostic tables are displayed in cells.
+
+Run the notebook top to bottom from a fresh kernel to preserve its sequential dependencies.
+
+Notebook §7c.0 reads cached Kalshi rule text from `kalshi_btc_missing_strike_rules.parquet`; if absent, that cell makes public API requests and saves the result. Include the cached file in the shared extraction for a fixed-data run.
+
+### 10.2 Source extraction
+
+These scripts create local source files. Use the shared dataset for reproduction, or run the commands below to assemble a new extraction.
+
+```powershell
+uv run python scripts/fetch_fred.py
+uv run python scripts/fetch_fomc_calendar.py
+uv run python scripts/fetch_spx.py
+uv run python scripts/fetch_kalshi_macro.py
+uv run python scripts/fetch_kalshi_btc.py --all
+uv run python scripts/fetch_deribit.py
 ```
-Enable it by **Wed 2 Dec**, before the 9 Dec FOMC (this week already if P4 needs the forward BTC panel). Disable it after 10 Dec. As a backup, also run `snapshot` manually from a laptop at T-1d and T-1h, because scheduled Actions can be delayed at busy times.
 
-### 11.4 Reproducibility
-- `uv run python pipeline.py all` = fetch → panel → analysis → figures. Every figure in the slides must be reproducible from the repo.
-- Set seeds in the config constants. `uv.lock` pins versions.
-- Respect API rate limits: exponential backoff and the raw-response cache.
+`fetch_spx.py` preserves an existing extraction unless `--force` is supplied. Other scripts have source-specific caching/resume behaviour. Fresh downloads may cover later dates or reflect source revisions and API changes, so their sample counts can differ.
+
+### 10.3 Collaboration and data handling
+
+- Keep data, Bloomberg extracts and credentials out of version control; `data/` contents and `.env` are ignored.
+- Preserve the dataset version when comparing results, and separate data refreshes from code/documentation changes.
+- Pull current changes before editing and run `uv sync` when dependencies change.
+- Use feature branches and reviewable commits for collaborative work.
+- Add dependencies through `uv add` and commit `pyproject.toml` with `uv.lock`.
+- Keep documentation aligned with the analysis, actual file paths and dataset version.
 
 ---
 
-## 12. Team, timeline & presentation
+## 11. Risks & limitations
 
-### Roles (assign names at the kickoff)
+| Limitation | Consequence for interpretation |
+|---|---|
+| Few independent macro events | Thousands of contract rows do not imply thousands of independent outcomes; some by-type intervals have few clusters |
+| Estimated bad-state labels | Near-zero stock-response slopes make the insurance direction uncertain; model development and label estimation add uncertainty |
+| Release-time labels on earlier prices | The 7d/30d exercises reuse labels formed before release, rather than at each quote timestamp |
+| Coarse activity timestamps | Daily macro candle volume cannot establish exact transaction-level freshness |
+| Selective quote coverage | Spread and activity filters remove many extreme strikes; 12h/24h BTC coverage differs from shorter horizons |
+| Rare tail realisations | A small number of extra outcomes can materially change price-minus-frequency estimates; beyond 3 sd is descriptive |
+| Different source instruments | Kalshi and Deribit have different expiries and reference prices; their comparison requires modelling |
+| Smile/maturity and intraday assumptions | Tail probabilities and cross-market gaps depend on how option information is transferred |
+| Estimated bias allowance | Threshold and corrected-gap tests treat estimated bias inputs as fixed; they do not capture every source of model uncertainty |
+| Serial dependence | Daily BTC clusters can overstate gap precision; week/month clustering is reported as robustness |
+| Trading frictions | Midpoints are not executable; bid/ask checks omit fees, depth, funding and position constraints |
+| Price-level controls | Coarse buckets reduce a confound without uniquely separating behavioural demand and risk compensation |
 
-Each person owns **one data stage and one analysis stage end to end**, presents their own results, and takes one team chore. The workload is roughly equal: P1 has the hardest data engineering but no heavy econometrics; P2 has the headline test with lighter data work (outcomes come mostly from Kalshi's `result`); P3 has many small regressions on clean data; P4 has ML plus the riskiest extension.
+Positive pricing errors and midpoint gaps alone do not establish a profitable strategy.
 
-| Role | Name | Data | Analysis | Slides | Chore |
-|---|---|---|---|---|---|
-| **P1: Kalshi & panel** | _tbd_ | Stage 2 Kalshi ingestion (live + historical, legacy-ticker map, weather placebo series); Stage 6 harmonise (mid prices, filters, ladder → buckets); Stage 7 panel | Stage 12 live capture (snapshots for 9–10 Dec) | Data & pipeline; live test | Stage 0 config, CI, repo hygiene |
-| **P2: Outcomes & core test** | _tbd_ | Stage 1 event calendar; Stage 5 outcomes, bad labels, equity validation, badness betas | Stage 8: reliability tables, logit calibration, premium regression with price bins, tail symmetry, placebo DiD (**H1–H2**); shared event-block bootstrap helper | Theory & bad states; core result | `docs/decisions.md`, runs the Gates |
-| **P3: Macro & risk** | _tbd_ | Stage 4 FRED/ALFRED, S&P 500, VIX, MOVE, EPU, 2y, SOFR, business-cycle series, Cleveland nowcast | Stage 9: risk interactions, horizon profile, Piazzesi–Swanson regressions, rates co-movement, regime comparison (**H3–H4**, idea I) | Premium & risk; Kalshi vs. rates | Slide template, timed run-throughs |
-| **P4: ML & extension** | _tbd_ | Stage 3 Polymarket BTC + Deribit options (feasibility first); `make_fake_panel()` | Stage 10 ML: LightGBM, leave-one-event-out CV, SHAP, change points (**H5**); Stage 11 extension; risk-adjusted Dec 9 call and live scoring | When it appears (ML); BTC extension | `docs/preregistration.md`, `pipeline.py all` |
+---
 
-**How we avoid blocking on the panel (P1 is the critical path):**
-1. The panel schema in Section 10 is **locked at the kickoff**. Changes after that go through `docs/decisions.md`.
-2. P4 pushes `make_fake_panel()` (synthetic rows in the exact schema) on day one. P2, P3 and P4 write and debug their analysis code on it and switch to the real panel when it lands.
-3. P2 delivers the event calendar first, because P1 needs event times to cut the horizons. P3's and P4's data sources depend on nobody, so they start at once.
+## 12. Research outputs
 
-Each person writes a short note in `docs/data_notes/` for their dataset (source, coverage, known problems). Someone else reviews it.
+The notebook produces the macro panels and release table described in [Section 9](#9-repository-structure), displays regression and robustness tables, and saves the figures below.
 
-### Timeline (updated Tue 17 Nov 2026; full-time work starts Mon 23 Nov)
+### Figure index
 
-The original plan (kickoff 6 Nov) slipped. The fixed dates are the presentation (7–8 Dec), the live events (9–10 Dec) and the submission (11 Dec), so the build and analysis phases are compressed into two weeks.
-
-| Dates | Milestone | Who |
+| Figure | Notebook section | Content |
 |---|---|---|
-| **17–22 Nov** (light week) | Put names on P1–P4. Everyone: `uv sync`, `.env` with `FRED_API_KEY`, and a **smoke test of their own source** (one Kalshi CPI market, one FRED series, Polymarket BTC + Deribit). Ask the professor about Bloomberg access and the exact deliverable. P2 drafts the calendar. P4 checks whether historical Deribit chains exist; if not, starts the forward snapshot now or plans for fallback B/C. | All |
-| **Mon 23 Nov: Kickoff + Gate 1** | Lock the panel schema and the Section 8 decisions. Go/no-go on history depth per block and on the BTC extension. P4 pushes `make_fake_panel()`. | All |
-| **Tue 24 Nov** | Event calendar on `main` | P2 |
-| 23–26 Nov | Kalshi pulls + harmonise (P1); outcomes, bad labels, equity validation (P2); macro data (P3); Polymarket/Deribit pulls (P4). Analysis code written against the fake panel. Data notes written and reviewed. | All |
-| **Thu 26 Nov: Gate 2** | **v0 panel on real data** (CPI, 7d horizon). Enough events per type? Agree the "bad" definitions (incl. equity validation result). Final go/no-go on the extension. | All |
-| **Sun 29 Nov: Data freeze** | Full panel: FOMC + CPI + placebo, all horizons. Tag `v-data-freeze`. | P1 |
-| 30 Nov – 2 Dec | Core test, premium & risk, ML, extension on the real panel. Live snapshot workflow enabled. | P2, P3, P4 / P1 |
-| **Wed 2 Dec: Analysis freeze** | Tag `v-analysis-freeze`. Dec 9 call pre-registered in `docs/preregistration.md`. No re-fitting after this. | P4 |
-| 3–6 Dec | Thu 3: each person drafts their own two slides. Fri 4: deck assembled. **Sat 5 and Sun 6: two timed run-throughs (≤ 20 min)**, mock Q&A, prepare our questions for other groups. | All (P3 leads) |
-| **7–8 Dec** (+ two other days TBD) | Presentation (attendance mandatory) | All |
-| Tue 8 Dec (T-1d) / Wed 9 Dec 19:00 Rome (T-1h) | Manual snapshot from a laptop as a backup to the scheduled workflow | P1 |
-| Wed 9 Dec (20:00 Rome) / Thu 10 Dec (14:30 Rome) | Score the FOMC and CPI live points; update the live-test slide and report | P1, P4 |
-| **Fri 11 Dec** | Submission deadline per the slides ("Friday 11/12"). Confirm the exact deliverable and date with the professor. Tag `v-final`. | All |
-
-### Minimum viable project vs. stretch goals
-- **MVP (by data freeze + analysis freeze):** FOMC + CPI panel → reliability tables by state → logit and premium regressions with price bins and tail symmetry → PS regression → one rates co-movement figure → Nov 10 CPI scored from historical candles (illustration only; it was not captured live or pre-registered).
-- **Stretch:** placebo DiD, ML mispricing + SHAP + change points, BTC vs. options (or B/C), regime comparison (I), Dec 9/10 live points, maker/taker split.
-- **If we fall behind, cut in this order:** maker/taker split → change points → BTC extension (fall back to B or C, or drop) → ML SHAP. Never cut the tail-symmetry test: it is our main identification.
-
-### Grading (from the lecture slides)
-**40%** presentation, **40%** project quality, **20%** answers to questions *and our own questions to other groups*.
-
-### Slides (~10–12, 20 min)
-1. Hook chart ("Central banks read Kalshi as probabilities. Should they?")
-2. Question
-3. Related work and contribution (DKW framing note!)
-4. Data and pipeline
-5. Bad outcomes and the premium: theory (insurance → Q ≠ P; longshot confound) + equity validation
-6. Core result: reliability by state + regression with longshot controls
-7. Premium and risk: VIX, beta, horizon, regimes; Kalshi vs. rates markets
-8. When it appears (ML)
-9. Bitcoin vs. options (extension)
-10. Live test: pre-registered Dec 9 FOMC call (+ Nov 10 CPI from candles as an illustration)
-11. Robustness and limits
-12. Conclusion and **two questions for the audience**
+| [kalshi_vs_official_calendar.png](reports/figures/kalshi_vs_official_calendar.png) | §4 | Market close versus official release calendar |
+| [bad_state_beta.png](reports/figures/bad_state_beta.png) | §5b.3 | Pooled stock-response slope and last published inflation |
+| [calibration_macro.png](reports/figures/calibration_macro.png) | §6a | Macro YES prices versus payout frequencies |
+| [premium_by_insurance_side.png](reports/figures/premium_by_insurance_side.png) | §6b | Calibration split by insurance direction |
+| [smile_maturity_hour_C.png](reports/figures/smile_maturity_hour_C.png) | §8a.5 | Smile maturity and hour-of-day diagnostics |
+| [calibration_btc_tails.png](reports/figures/calibration_btc_tails.png) | §9b | Kalshi BTC tail pricing errors |
+| [calibration_btc_kalshi_vs_deribit.png](reports/figures/calibration_btc_kalshi_vs_deribit.png) | §9c | Kalshi and Deribit versus the same outcomes |
+| [gap_kalshi_deribit.png](reports/figures/gap_kalshi_deribit.png) | §9d | Midpoint gap and estimated bias allowance |
 
 ---
 
-## 13. Risks & fallbacks
-
-| Risk | Why it matters | Fallback / mitigation |
-|---|---|---|
-| **Too few events** for robust ML and inference (~90 events) | Row-level t-stats overstate significance | Pool strikes within events, cluster by event, event-block / wild-cluster bootstrap; simple regression as the main result, ML as support |
-| **Premium is only favourite–longshot bias** | Confounds H1 | H2: price-bin FEs, tail-symmetry (asymmetry across states), weather placebo |
-| **"Bad" definition is arbitrary** | Results depend on the label | Report both definitions (+ variant); validate with equity reaction |
-| **Peso problem** | Few bad realisations in a short sample (some realised, like the Sep 2026 hike) can create or hide premia | Discuss explicitly; split by regime; rely on symmetry/placebo tests |
-| **Stale tail prices** (DKW flag this) | Fake mispricing | Mid prices, 24h staleness window (6h/72h robustness), spread cap |
-| **Look-ahead bias** | Badness betas or ML features use future information | Rolling, ex-ante estimation; test that no feature is dated after the price |
-| **Settlement mismatch / Oct 2025 CPI not published** | Wrong outcomes | Use Kalshi `result`; cross-check first release; exclude Oct 2025 CPI |
-| **Legacy vs. `KX` tickers** | Missing 2022–23 data | Series map in week 1; coverage audit per event |
-| **Polymarket Fed/CPI history thin** | Weak cross-platform evidence | Kalshi is the core sample; Polymarket used for Bitcoin and as a case study |
-| **No consensus forecast data** | Weaker surprise measure | Use nowcast and model benchmarks, state the limitation |
-| **No futures data** | Weaker H4 | 2y/SOFR from FRED; say so |
-| **Bitcoin historical options unavailable** | Extension at risk | Forward snapshot panel (shorter sample, labelled descriptive), or switch to B/C |
-| **Polymarket geoblocking** | Ingestion fails from Italy | Use the public read-only data endpoints; run pulls from GitHub Actions (US runners); check the terms of service |
-| **Fees, spreads, Kalshi interest on balances** | "Overpricing" may sit inside the no-arbitrage band | Report gross and net premia; frame as pricing, not trading profits |
-| **API rate limits / downtime** | Lost time | Cache raw responses; start pulls in week 1 |
-
----
-
-## 14. Definition of done & deliverables
-
-**Definition of done**
-- Hypotheses written before results; results reported against them, **including nulls**.
-- Every figure has a title, labelled axes, N and source.
-- Event-clustered inference everywhere.
-- A limitations slide.
-- Each teammate can explain every slide.
-
-**Deliverables checklist**
-- [ ] Clean repo; `uv run python pipeline.py all` reproduces every figure and table
-- [ ] `docs/data_notes/*`, `docs/decisions.md`, `docs/preregistration.md`
-- [ ] Slides (PDF + source), presented 7–8 Dec
-- [ ] Short report if required (question, theory, data, results, live tests, limitations); confirm the format with the professor
-- [ ] Live-test update (Dec 9 FOMC, Dec 10 CPI) added before submission
-- [ ] Final package to the professor by **Fri 11 Dec 2026** (repo link + tag `v-final`, slides PDF, report PDF)
-
----
-
-## 15. Working rules
-- Never commit data or secrets (`data/` contents and `.env` are git-ignored).
-- One branch per person, pull request into `main`, one review before merge.
-- Pull before you start working: `git pull`, then `uv sync`.
-- Add packages only with `uv add`; commit `pyproject.toml` and `uv.lock` together.
-- Shared logic goes in `pipeline.py`; the notebook only calls it and shows results.
-
----
-
-## 16. References
+## 13. References
 
 - Bürgi, C., Deng, W., & Whelan, K. (2025/2026). *Makers and Takers: The Economics of the Kalshi Prediction Market.* CEPR DP 20631 / CESifo WP 12122.
-- Diebold, F. X., Gunther, T. A., & Tay, A. S. (1998). Evaluating density forecasts. *International Economic Review*.
-- Diercks, A. M., Katz, J. D., & Wright, J. H. (2026). *Kalshi and the Rise of Macro Markets.* FEDS 2026-010, Federal Reserve Board; NBER WP 34702.
+- Diercks, A. M., Katz, J. D., & Wright, J. H. (2026). *Kalshi and the Rise of Macro Markets.* FEDS 2026-010; NBER WP 34702.
 - Jackwerth, J. C. (2000). Recovering risk aversion from option prices and realized returns. *Review of Financial Studies*.
 - Kitsul, Y., & Wright, J. H. (2013). The economics of options-implied inflation probability density functions. *Journal of Financial Economics*.
 - Piazzesi, M., & Swanson, E. T. (2008). Futures prices as risk-adjusted forecasts of monetary policy. *Journal of Monetary Economics*.
 - Snowberg, E., & Wolfers, J. (2010). Explaining the favorite–long shot bias: Is it risk-love or misperceptions? *Journal of Political Economy*.
 - Wolfers, J., & Zitzewitz, E. (2006). Interpreting prediction market prices as probabilities. NBER WP 12200.
-- Kalshi API documentation: https://docs.kalshi.com (incl. the *Historical data* guide).
+- [Kalshi API documentation](https://docs.kalshi.com).
+- [Deribit API documentation](https://docs.deribit.com).
+- [FRED / ALFRED](https://fred.stlouisfed.org).
+- [Federal Reserve FOMC calendars](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm).

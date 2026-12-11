@@ -26,4 +26,4 @@ dev = [
 ]
 
 [tool.uv]
-package = false   # pipeline.py is imported directly from the project folder; no packaging needed
+package = false   # notebooks and scripts run directly; no package build required
