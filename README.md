@@ -273,7 +273,9 @@ Notebook §5b:
 
 The estimated stock response is strongly negative in 2022–23 and close to zero, often positive, later. This changing direction motivates the market-based labels.
 
-![Pooled stock-response beta and last published inflation](reports/figures/bad_state_beta.png)
+<img src="reports/figures/readme_bad_state_beta.png" alt="Stock responses to hawkish news and the inflation regime" width="600">
+
+*Pooled stock-response slopes use only earlier release days. Negative values identify hawkish news as adverse for stocks.*
 
 ### 6.3 Macro calibration and insurance premium
 
@@ -300,7 +302,9 @@ Here $B_{i,e}$ is `bad_market`: $s_{i,e}=+1$ when YES is labelled insurance and 
 
 The main test uses **OLS with price-bucket fixed effects**. Other specifications use the continuous label, confident labels, the fixed economic label, separate YES/NO insurance terms and expected-value tilt relative to outcomes or Bloomberg consensus. Liquidity checks tighten the spread or apply candle-based activity thresholds.
 
-![Calibration and pricing errors split by insurance side](reports/figures/premium_by_insurance_side.png)
+![Macro insurance-premium estimates and robustness checks](reports/figures/readme_macro_premium.png)
+
+*Main estimates with 95% confidence intervals, followed by horizon, label and surprise-source variants. Values are cents per $1 contract.*
 
 ### 6.4 Macro versus Bitcoin
 
@@ -311,6 +315,10 @@ The two samples differ in calibration, while reaching a similar conclusion on an
 | Prices versus outcomes | Prices are broadly calibrated across the reported buckets; each 95% interval contains the diagonal. | Both crash and rally tails are priced significantly above realised frequencies in the main 6h, 1–3 sd sample. |
 | Additional insurance component | The main stock-label coefficient is positive but statistically imprecise. | Price-bucket regressions do not detect a larger crash premium. |
 | Outcome coverage | 140 release events in the main insurance test. | About 810 daily outcomes per side in the main tail tests. |
+
+![Macro and Bitcoin calibration using common price buckets](reports/figures/calibration_macro_vs_btc_joined.png)
+
+*Lines connect bucket averages as a visual guide; error bars show 95% confidence intervals. The figure compares YES-contract calibration across the two markets.*
 
 Macro prices therefore remain useful as forecasting inputs, while BTC tail prices show a common markup on rare events. The options comparison in [Section 8](#8-bitcoin-analysis--future-research) examines how much of that tail pricing is shared with derivatives markets.
 
@@ -401,13 +409,17 @@ Here $p_K$ is the Kalshi tail price, $p_D$ is the horizon-adjusted Deribit tail 
 
 A separate price-bucket regression, using all distances in the matched `6h` sample, estimates an additional crash coefficient of −0.58¢ for Kalshi (t = −0.60) and −0.31¢ for Deribit (t = −0.32).
 
-![Kalshi and model-derived Deribit premiums on the same BTC tail observations](reports/figures/calibration_btc_kalshi_vs_deribit.png)
+![BTC tail premiums and the price-controlled crash–rally comparison](reports/figures/readme_btc_premiums.png)
+
+*Left: 6h quotes at 1–3 sd. Right: the additional crash coefficient after price-bucket controls, using all distances in the matched 6h sample. Error bars show 95% confidence intervals clustered by day.*
 
 ### 8.3 Method sensitivity and robustness
 
 The maturity and hour-of-day diagnostics yield an estimated method-bias threshold of **0.56¢** (`BOUND_C`). Gap tests compare the estimates with both zero and this threshold.
 
-![Kalshi midpoint minus model-derived Deribit probability](reports/figures/gap_kalshi_deribit.png)
+![Kalshi–Deribit pricing gaps by tail distance and year](reports/figures/readme_btc_gap.png)
+
+*Gaps are cents per $1 contract at the 6h horizon. Left: 1–2 and 2–3 sd tails. Right: the 1–3 sd gap by year; 2026 is a partial year.*
 
 | Check | Finding |
 |---|---|
@@ -464,7 +476,7 @@ prediction-markets-risk-premium/
 │   ├── fetch_fomc_calendar.py
 │   └── fetch_spx.py
 └── reports/
-    └── figures/                  # eight committed PNG figures
+    └── figures/                  # analysis and summary figures
 ```
 
 ### Local data layout
@@ -560,9 +572,19 @@ uv run python scripts/fetch_deribit.py
 
 ## 12. Research outputs
 
-The notebook produces the macro panels and release table described in [Section 9](#9-repository-structure), displays regression and robustness tables, and saves the figures below.
+The notebook produces the macro panels and release table described in [Section 9](#9-repository-structure), displays regression and robustness tables, and saves the analysis figures below. The README also uses four chart panels exported from the project presentation.
 
-### Figure index
+### README figures
+
+| Figure | README section | Source |
+|---|---|---|
+| [readme_bad_state_beta.png](reports/figures/readme_bad_state_beta.png) | §6.2 | Presentation slide 7: stock-response slope and inflation |
+| [readme_macro_premium.png](reports/figures/readme_macro_premium.png) | §6.3 | Presentation slide 8: macro estimates and robustness |
+| [calibration_macro_vs_btc_joined.png](reports/figures/calibration_macro_vs_btc_joined.png) | §6.4 | Notebook §9c.3: calibration using common price buckets |
+| [readme_btc_premiums.png](reports/figures/readme_btc_premiums.png) | §8.2 | Presentation slide 12: BTC premiums and crash–rally comparison |
+| [readme_btc_gap.png](reports/figures/readme_btc_gap.png) | §8.3 | Presentation slide 13: pricing gap by tail distance and year |
+
+### Notebook figures
 
 | Figure | Notebook section | Content |
 |---|---|---|
@@ -573,6 +595,8 @@ The notebook produces the macro panels and release table described in [Section 9
 | [smile_maturity_hour_C.png](reports/figures/smile_maturity_hour_C.png) | §8a.5 | Smile maturity and hour-of-day diagnostics |
 | [calibration_btc_tails.png](reports/figures/calibration_btc_tails.png) | §9b | Kalshi BTC tail pricing errors |
 | [calibration_btc_kalshi_vs_deribit.png](reports/figures/calibration_btc_kalshi_vs_deribit.png) | §9c | Kalshi and Deribit versus the same outcomes |
+| [calibration_macro_vs_btc.png](reports/figures/calibration_macro_vs_btc.png) | §9c.3 | Macro and Bitcoin YES calibration using common price buckets |
+| [calibration_macro_vs_btc_joined.png](reports/figures/calibration_macro_vs_btc_joined.png) | §9c.3 | The same calibration comparison with bucket averages joined |
 | [gap_kalshi_deribit.png](reports/figures/gap_kalshi_deribit.png) | §9d | Midpoint gap and estimated bias allowance |
 
 ---
